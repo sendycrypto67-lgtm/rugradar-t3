@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>RugRadar T3, Cek Keamanan Token</title>
+<style>
+body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
+input, select, button { font-size: 1rem; padding: 0.5rem; margin: 0.25rem 0; }
+input { width: 100%; box-sizing: border-box; }
+.card { border: 1px solid #ccc; border-radius: 8px; padding: 1rem; margin-top: 1rem; }
+.aman { border-color: green; } .waspada { border-color: orange; } .bahaya { border-color: red; }
+.muted { color: #555; font-size: 0.9rem; }
+pre { white-space: pre-wrap; word-break: break-word; background: #f5f5f5; padding: 0.75rem; border-radius: 6px; }
+img.logo { width: 48px; height: 48px; border-radius: 50%; object-fit: cover; vertical-align: middle; margin-right: 0.5rem; }
+table { border-collapse: collapse; width: 100%; margin-top: 0.5rem; }
+td { padding: 0.25rem 0.5rem 0.25rem 0; vertical-align: top; }
+td:first-child { color: #555; white-space: nowrap; }
+</style>
+</head>
+<body>
+<h1>RugRadar T3</h1>
+<p>Cek keamanan token gratis, tanpa signup dan tanpa wallet. Data keamanan dari GoPlus, data pasar dari DexScreener. Skor dihitung di browser kamu dengan aturan yang sama seperti bot Telegram RugRadar dan kontrak TEE RugRadar.</p>
+<p class="muted">TEE check belum aktif. Skor dihitung lokal di browser dengan aturan yang sama seperti kontrak TEE. Leaderboard tidak tersedia di versi statis ini, karena tidak ada server yang mencatat cek lintas pengunjung. Cek ini hanya baseline, bukan jaminan token aman dan bukan saran finansial. Selalu riset sendiri sebelum membeli.</p>
+<form id="form">
+<label>Chain
+<select id="chain">
+<option value="bsc">BSC</option>
+<option value="eth">Ethereum</option>
+<option value="base">Base</option>
+<option value="arbitrum">Arbitrum</option>
+<option value="polygon">Polygon</option>
+<option value="optimism">Optimism</option>
+<option value="solana">Solana</option>
+</select></label><br>
+<label>Alamat kontrak<br>
+<input id="address" placeholder="0x... atau alamat Solana" required></label><br>
+<button type="submit">Cek token</button>
+<button type="button" id="share">Salin link cek ini</button>
+</form>
+<p class="muted">Contoh: <a href="?chain=bsc&amp;address=0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82">CAKE di BSC</a></p>
+<div id="result"></div>
+<script>
+// Chain mapping, sama seperti src/goplus.js.
+// GoPlus chain id: eth 1, bsc 56, polygon 137, arbitrum 42161,
+// optimism 10, base 8453, solana solana.
+// DexScreener chain: ethereum, bsc, polygon, arbitrum, optimism,
+// base, solana.
+var CHAIN_IDS = { eth: "1", bsc: "56", polygon: "137", arbitrum: "42161", optimism: "10", base: "8453", solana: "solana" };
+var CHAIN_NAMES = { "1": "Ethereum", "56": "BSC", "137": "Polygon", "42161": "Arbitrum", "10": "Optimism", "8453": "Base", solana: "Solana" };
+var DEX_CHAINS = { "1": "ethereum", "56": "bsc", "137": "polygon", "42161": "arbitrum", "10": "optimism", "8453": "base", solana: "solana" };
+
+// Scorer, port persis dari src/scorer.js (yang juga port persis dari
+// token-check-bot/goplus.py). Jangan ubah bobot di sini saja, ubah
+// juga di src/scorer.js dan tee-contract/src/logic.rs.
+function flag(info, key) { return String(info && info[key]) === "1"; }
+function num(info, key) { var v = Number(info ? info[key] : 0); return isFinite(v) ? v : 0; }
+function topHolderPercent(info) {
+  var top = 0;
+  var holders = (info && info.holders) || [];
+  for (var i = 0; i < holders.length; i++) {
+    var pct = Number(holders[i] && holders[i].percent || 0);
+    if (isFinite(pct) && pct > top) top = pct;
+  }
+  return top;
+}
+var REASON_TEXT = {
+  honeypot: "Token ini honeypot, pembeli tidak bisa menjual.",
+  cannot_sell_all: "Token tidak bisa dijual semua.",
+  high_buy_tax: function (v) { return "Pajak beli tinggi: " + v + " persen."; },
+  high_sell_tax: function (v) { return "Pajak jual tinggi: " + v + " persen."; },
+  mintable: "Pemilik bisa mencetak token lagi.",
+  hidden_owner: "Pemilik kontrak disembunyikan.",
+  proxy: "Kontrak memakai proxy, logikanya bisa diganti."
+};
+function verdictParts(info) {
+  var parts = [];
+  if (flag(info, "is_honeypot")) parts.push({ key: "honeypot" });
+  if (flag(info, "cannot_sell_all")) parts.push({ key: "cannot_sell_all" });
+  if (parts.length > 0) return { verdict: "BAHAYA", parts: parts };
+  var buyTax = num(info, "buy_tax");
+  var sellTax = num(info, "sell_tax");
+  if (buyTax > 10) parts.push({ key: "high_buy_tax", value: buyTax });
+  if (sellTax > 10) parts.push({ key: "high_sell_tax", value: sellTax });
+  if (flag(info, "is_mintable")) parts.push({ key: "mintable" });
+  if (flag(info, "hidden_owner")) parts.push({ key: "hidden_owner" });
+  if (flag(info, "is_proxy")) parts.push({ key: "proxy" });
+  if (parts.length > 0) return { verdict: "WASPADA", parts: parts };
+  return { verdict: "AMAN", parts: parts };
+}
+function riskScore(info) {
+  if (flag(info, "is_honeypot") || flag(info, "cannot_sell_all")) return 100;
+  var score = 0;
+  if (flag(info, "is_mintable")) score += 25;
+  if (flag(info, "hidden_owner")) score += 20;
+  if (flag(info, "is_proxy")) score += 20;
+  if (num(info, "buy_tax") > 10) score += 15;
+  if (num(info, "sell_tax") > 10) score += 15;
+  if (topHolderPercent(info) > 10) score += 10;
+  if (num(info, "creator_percent") > 10) score += 10;
+  return Math.min(score, 100);
+}
+function gradeFor(trust) {
+  if (trust >= 80) return "A";
+  if (trust >= 60) return "B";
+  if (trust >= 40) return "C";
+  return "D";
+}
+function scoreToken(info) {
+  var risk = riskScore(info);
+  var trust = 100 - risk;
+  var v = verdictParts(info);
+  var reasons = v.parts.map(function (p) {
+    var text = REASON_TEXT[p.key];
+    return typeof text === "function" ? text(p.value) : text;
+  });
+  return {
+    verdict: v.verdict, reasons: reasons, risk: risk, trust: trust, grade: gradeFor(trust),
+    buyTax: num(info, "buy_tax"), sellTax: num(info, "sell_tax"),
+    isHoneypot: flag(info, "is_honeypot"), cannotSellAll: flag(info, "cannot_sell_all"),
+    isMintable: flag(info, "is_mintable"), hiddenOwner: flag(info, "hidden_owner"),
+    isProxy: flag(info, "is_proxy"), topHolderPercent: topHolderPercent(info),
+    creatorPercent: num(info, "creator_percent"), holderCount: num(info, "holder_count"),
+    tokenName: info ? (info.token_name || null) : null,
+    tokenSymbol: info ? (info.token_symbol || null) : null
+  };
+}
+
+function validAddress(address, chainId) {
+  if (!address) return false;
+  if (chainId === "solana") return /^[1-9A-HJ-NP-Za-km-z]{32,44}$/.test(address);
+  return /^0x[0-9a-fA-F]{40}$/.test(address);
+}
+function fmtUsd(v) {
+  if (v === null || v === undefined || !isFinite(v)) return "-";
+  return "$" + Number(v).toLocaleString("en-US", { maximumFractionDigits: 2 });
+}
+function fmtPct(v) {
+  if (v === null || v === undefined || !isFinite(v)) return "-";
+  return Number(v).toFixed(2) + "%";
+}
+function esc(s) {
+  return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+function normImageUrl(url) {
+  if (!url || typeof url !== "string") return null;
+  var u = url.trim();
+  if (u.indexOf("ipfs://") === 0) return "https://ipfs.io/ipfs/" + u.slice("ipfs://".length);
+  if (u.indexOf("http://") === 0 || u.indexOf("https://") === 0) return u;
+  return null;
+}
+async function fetchTokenSecurity(address, chainId) {
+  var url = "https://api.gopluslabs.io/api/v1/token_security/" + chainId + "?contract_addresses=" + encodeURIComponent(address);
+  var res = await fetch(url);
+  if (!res.ok) throw new Error("GoPlus HTTP " + res.status);
+  var data = await res.json();
+  if (data && data.code !== 1) throw new Error("GoPlus server code " + data.code);
+  var result = (data && data.result) || {};
+  var info = result[address] || result[address.toLowerCase()] || {};
+  if (!info || (info.token_name === undefined && info.is_honeypot === undefined)) {
+    throw new Error("Token tidak dikenal GoPlus atau datanya belum tersedia.");
+  }
+  return info;
+}
+async function fetchTokenMarket(address, chainId) {
+  var dexChain = DEX_CHAINS[chainId];
+  var empty = { has_pairs: false, image_url: null, liquidity_usd: null, price_usd: null, market_cap: null, fdv: null, volume_h24: null, dex_id: null, price_change_h24: null };
+  if (!dexChain) return empty;
+  var res = await fetch("https://api.dexscreener.com/tokens/v1/" + dexChain + "/" + encodeURIComponent(address));
+  if (!res.ok) throw new Error("DexScreener HTTP " + res.status);
+  var pairs = await res.json();
+  if (!Array.isArray(pairs)) throw new Error("DexScreener memberi respons yang tidak terduga.");
+  var best = null, bestLiq = -1;
+  for (var i = 0; i < pairs.length; i++) {
+    var pair = pairs[i];
+    var base = pair && pair.baseToken || {};
+    if (String(base.address || "").toLowerCase() !== address.toLowerCase()) continue;
+    var liq = Number(pair && pair.liquidity && pair.liquidity.usd || 0) || 0;
+    if (liq > bestLiq) { best = pair; bestLiq = liq; }
+  }
+  if (!best) return empty;
+  var info = best.info || {};
+  function n(v) { var x = Number(v); return isFinite(x) ? x : null; }
+  return {
+    has_pairs: true,
+    image_url: normImageUrl(info.imageUrl),
+    liquidity_usd: n(best.liquidity && best.liquidity.usd),
+    price_usd: n(best.priceUsd),
+    market_cap: n(best.marketCap),
+    fdv: n(best.fdv),
+    volume_h24: n(best.volume && best.volume.h24),
+    dex_id: best.dexId || null,
+    price_change_h24: n(best.priceChange && best.priceChange.h24)
+  };
+}
+
+var form = document.getElementById("form");
+var chainEl = document.getElementById("chain");
+var addressEl = document.getElementById("address");
+var box = document.getElementById("result");
+
+async function check(chain, address) {
+  var chainId = CHAIN_IDS[chain];
+  if (!chainId) { box.innerHTML = "<div class=\"card\"><b>Gagal:</b> Chain tidak dikenal.</div>"; return; }
+  if (!validAddress(address, chainId)) {
+    box.innerHTML = "<div class=\"card\"><b>Gagal:</b> Format alamat kontrak tidak valid untuk chain ini.</div>";
+    return;
+  }
+  box.innerHTML = "<p>Memeriksa.</p>";
+  try {
+    var info = await fetchTokenSecurity(address, chainId);
+    var market = null, marketError = null;
+    try { market = await fetchTokenMarket(address, chainId); }
+    catch (e) { market = { has_pairs: false, image_url: null, liquidity_usd: null, price_usd: null, market_cap: null, fdv: null, volume_h24: null, dex_id: null, price_change_h24: null }; marketError = e.message; }
+    var score = scoreToken(info);
+    var cls = score.verdict === "AMAN" ? "aman" : score.verdict === "WASPADA" ? "waspada" : "bahaya";
+    var logo = market && market.image_url ? "<img class=\"logo\" src=\"" + esc(market.image_url) + "\" alt=\"Logo token\">" : "";
+    var cap = market && market.market_cap !== null ? market.market_cap : (market ? market.fdv : null);
+    var capLabel = market && market.market_cap !== null ? "Market cap" : "FDV";
+    var html = "<div class=\"card " + cls + "\">" + logo +
+      "<h2>" + esc(score.tokenName || "-") + " (" + esc(score.tokenSymbol || "-") + ")</h2>" +
+      "<p><b>Verdict: " + esc(score.verdict) + "</b> Trust " + score.trust + "/100, grade " + esc(score.grade) + ", risiko " + score.risk + "/100</p>" +
+      "<p>" + (score.reasons.length ? score.reasons.map(esc).join("<br>") : "Tidak ada temuan berisiko.") + "</p>" +
+      "<table>" +
+      "<tr><td>Chain</td><td>" + esc(CHAIN_NAMES[chainId] || chainId) + "</td></tr>" +
+      "<tr><td>Harga</td><td>" + fmtUsd(market ? market.price_usd : null) + "</td></tr>" +
+      "<tr><td>Likuiditas</td><td>" + fmtUsd(market ? market.liquidity_usd : null) + "</td></tr>" +
+      "<tr><td>" + capLabel + "</td><td>" + fmtUsd(cap) + "</td></tr>" +
+      "<tr><td>Volume 24 jam</td><td>" + fmtUsd(market ? market.volume_h24 : null) + "</td></tr>" +
+      "<tr><td>DEX</td><td>" + esc(market && market.dex_id ? market.dex_id : "-") + "</td></tr>" +
+      "<tr><td>Perubahan harga 24 jam</td><td>" + fmtPct(market ? market.price_change_h24 : null) + "</td></tr>" +
+      "<tr><td>Pajak beli / jual</td><td>" + score.buyTax + "% / " + score.sellTax + "%</td></tr>" +
+      "<tr><td>Holder</td><td>" + (score.holderCount ? score.holderCount.toLocaleString("en-US") : "-") + "</td></tr>" +
+      "</table>" +
+      (marketError ? "<p class=\"muted\">Data pasar tidak lengkap: " + esc(marketError) + "</p>" : "") +
+      "<p class=\"muted\">TEE check: belum aktif, skor dihitung lokal di browser. Cek ini hanya baseline, bukan saran finansial.</p>" +
+      "<p class=\"muted\">Dicek: " + esc(new Date().toISOString()) + "</p>" +
+      "</div>";
+    box.innerHTML = html;
+    var url = new URL(window.location.href);
+    url.searchParams.set("chain", chain);
+    url.searchParams.set("address", address);
+    window.history.replaceState(null, "", url.toString());
+  } catch (e) {
+    box.innerHTML = "<div class=\"card\"><b>Gagal:</b> " + esc(e.message || String(e)) + "</div>";
+  }
+}
+
+form.addEventListener("submit", function (ev) {
+  ev.preventDefault();
+  check(chainEl.value, addressEl.value.trim());
+});
+document.getElementById("share").addEventListener("click", function () {
+  var chain = chainEl.value;
+  var address = addressEl.value.trim();
+  if (!address) { alert("Isi alamat kontrak dulu."); return; }
+  var url = new URL(window.location.href);
+  url.searchParams.set("chain", chain);
+  url.searchParams.set("address", address);
+  var link = url.toString();
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(link).then(function () { alert("Link tersalin."); }, function () { prompt("Salin link ini:", link); });
+  } else {
+    prompt("Salin link ini:", link);
+  }
+});
+
+// Deep link: ?chain=bsc&address=0x... otomatis terisi dan langsung cek.
+(function () {
+  var params = new URLSearchParams(window.location.search);
+  var chain = params.get("chain");
+  var address = params.get("address");
+  if (chain && CHAIN_IDS[chain.toLowerCase()]) chainEl.value = chain.toLowerCase();
+  if (address) {
+    addressEl.value = address.trim();
+    check(chainEl.value, addressEl.value.trim());
+  }
+})();
+</script>
+</body>
+</html>
