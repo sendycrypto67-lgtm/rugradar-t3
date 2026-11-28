@@ -1,0 +1,30 @@
+// Host packages vendored from Terminal-3/agent-vault-starter
+// (Trinity release testnet-v1.0.12): host:interfaces@2.4.0 and
+// host:tenant@2.0.0. Re-vendor from the release you deploy to if it changes.
+package z:rugradar-policy@0.1.0;
+
+// tenant-base only: no HTTP, so a sealed policy can never leave the enclave
+// through this contract.
+world rugradar-policy {
+  import host:tenant/tenant-context@2.0.0;
+  import host:interfaces/logging@2.4.0;
+  import host:interfaces/kv-store@2.4.0;
+
+  export contracts;
+}
+
+interface contracts {
+  record generic-input {
+    input:        option<list<u8>>,
+    user-profile: option<list<u8>>,
+    context:      option<list<u8>>,
+  }
+
+  // The user saves their own risk policy. Refused on a delegated call.
+  store:  func(req: generic-input) -> result<list<u8>, string>;
+  // Yes/no answers about a token under the calling user's policy.
+  // Returns acceptable, a score band and a verdict, never the policy.
+  check:  func(req: generic-input) -> result<list<u8>, string>;
+  // The user deletes their own policy. Refused on a delegated call.
+  forget: func(req: generic-input) -> result<list<u8>, string>;
+}
