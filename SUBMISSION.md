@@ -1,11 +1,11 @@
 # Submission draft: RugRadar T3 for the Terminal 3 Build+Scale Agent Micro Grant
 
-Status of this file: draft, ready to paste into the DoraHacks
-submission form once the one open item in the checklist below is
-done. Do not submit this draft as it is. The TEE check is LIVE
+Status of this file: ready to submit. The TEE check is LIVE
 since 28 Nov 2026 at 20:34 WIB, verified in Freebuff and on
-GitHub in commit d4080ef, and the demo video is not recorded
-yet. This file says so plainly, so nobody has to guess.
+GitHub in commit d4080ef, and the demo video is recorded,
+v2, 90.52 seconds, linked in the Demo video section below.
+The DoraHacks submission itself has not been sent yet. This
+file says so plainly, so nobody has to guess.
 
 Competition: Terminal 3 Build+Scale Agent Micro Grant, on DoraHacks.
 Submission window 10 Nov to 24 Dec 2026. Deadline 24 Dec 2026,
@@ -34,6 +34,27 @@ address, pick a chain, and get a score card: verdict AMAN, WASPADA,
 or BAHAYA, a trust score from 0 to 100, a grade from A to D, plus
 price, liquidity, volume in 24 hours, and the DEX, all live from
 GoPlus and DexScreener. It is free, with no signup and no wallet.
+
+## Demo video
+
+Recorded, v2, 28 Nov 2026. Link, raw file on GitHub:
+
+https://raw.githubusercontent.com/sendycrypto67-lgtm/rugradar-t3/main/demo-video/rugradar-t3-demo-v2.mp4
+
+Duration 90.52 seconds, 1920x1080, H.264 plus AAC, 6 slides,
+narration in simple English. The opening hook is 7.467 seconds
+long, then it cuts straight to the live dashboard. The demo
+token is CAKE on BSC throughout. Live CAKE numbers in the
+video, fetched 28 Nov 2026 at 21:08 WIB from GoPlus and
+DexScreener: price US$1.54, liquidity US$745,510.64, market
+cap US$569,300,823, volume in 24 hours US$695,331.68, price
+change in 24 hours minus 3.06 percent, DEX Pancakeswap,
+verdict WASPADA, trust 75/100, grade B, risk 25, reason
+mintable. The TEE result shown in the video is the verified
+live check from 28 Nov 2026 at 20:34 WIB: acceptable true,
+WASPADA, trust 75/100, grade B. No API key appears in any
+frame. The video file is also in the repo at
+demo-video/rugradar-t3-demo-v2.mp4.
 
 On top of that, a user can store a private risk policy, for
 example a maximum buy tax of 10 percent, a maximum top holder
@@ -222,11 +243,14 @@ function level grant that the node does not enforce, not a
 policy leak. It is reported here as found, and it is worth
 reporting to the Terminal 3 team as well.
 
-Not verified yet, because it needs recording, not a key:
+Demo video, recorded and linked:
 
-- The demo video. The TEE scenes in VIDEO-SCRIPT.md are
-  recordable now, but no video has been recorded yet. Do
-  not claim a video exists until it is recorded and linked.
+- The demo video is recorded, v2, 90.52 seconds, and linked
+  in the Demo video section above. Frames were checked at
+  0, 8, 15, 30, 50, 65, 70, 80, and 88 seconds. The numbers
+  read in the narration match the numbers on screen, taken
+  from the live CAKE fetch at 21:08 WIB on 28 Nov 2026.
+  No API key appears in any frame.
 
 ## Submission checklist
 
@@ -239,7 +263,9 @@ Not verified yet, because it needs recording, not a key:
 - [x] T3 key used in Freebuff, contract registered, TEE
   check live, `tee_active: true` verified, 28 Nov 2026
   20:34 WIB, commit d4080ef
-- [ ] Demo video, 2 minutes, see VIDEO-SCRIPT.md
+- [x] Demo video, v2, 90.52 seconds, 6 slides, English
+  narration, see VIDEO-SCRIPT.md and the Demo video section
+  above
 - [ ] Submit to DoraHacks, repo plus video demo
 - [ ] Traction push until 24 Dec 2026, see TRACTION.md
 
@@ -254,6 +280,8 @@ Not verified yet, because it needs recording, not a key:
 - `docs/index.html` static GitHub Pages dashboard, live at
   https://sendycrypto67-lgtm.github.io/rugradar-t3/, with
   `?chain=&address=` deep links
+- `demo-video/rugradar-t3-demo-v2.mp4` demo video, 90.52
+  seconds, 1920x1080, raw link in the Demo video section
 - `src/scorer.js` scoring, ported from the RugRadar bot
 - `src/goplus.js` live GoPlus and DexScreener fetch, no key
 - `src/server.js` dashboard and API, traction log
