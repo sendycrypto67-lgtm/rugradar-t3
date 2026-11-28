@@ -32,15 +32,21 @@ export function topHolderPercent(info) {
 }
 
 const REASON_TEXT = {
-  honeypot: "Token ini honeypot, pembeli tidak bisa menjual.",
-  cannot_sell_all: "Token tidak bisa dijual semua.",
-  high_buy_tax: (v) => `Pajak beli tinggi: ${v} persen.`,
-  high_sell_tax: (v) => `Pajak jual tinggi: ${v} persen.`,
-  mintable: "Pemilik bisa mencetak token lagi.",
-  hidden_owner: "Pemilik kontrak disembunyikan.",
-  proxy: "Kontrak memakai proxy, logikanya bisa diganti.",
+  honeypot: "This token is a honeypot, buyers cannot sell.",
+  cannot_sell_all: "This token cannot be fully sold.",
+  high_buy_tax: (v) => `Buy tax is high: ${v} percent.`,
+  high_sell_tax: (v) => `Sell tax is high: ${v} percent.`,
+  mintable: "The owner can mint more tokens.",
+  hidden_owner: "The contract owner is hidden.",
+  proxy: "The contract uses a proxy, its logic can be changed.",
 };
 
+// Verdict codes are product labels, kept in Indonesian for compatibility
+// with the live TEE contract (tee-contract/src/logic.rs returns the same
+// codes). Their English meanings: AMAN is SAFE, WASPADA is WATCH OUT,
+// BAHAYA is DANGER. Do not rename the codes, the TEE contract and its
+// registered contract id depend on them.
+//
 // Verdict, same rule as goplus.py _verdict_parts:
 // BAHAYA if honeypot or cannot_sell_all.
 // WASPADA if buy or sell tax above 10 percent, mintable, hidden owner,

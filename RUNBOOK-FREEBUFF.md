@@ -1,75 +1,93 @@
-# RUNBOOK Freebuff: RugRadar T3 di Terminal 3, testnet saja
+# RUNBOOK Freebuff: RugRadar T3 on Terminal 3, testnet only
 
-Paket jalan ini untuk Freebuff. Semua langkah di bawah ini mengikuti
-prompt onboarding resmi Terminal 3 dan docs di https://docs.terminal3.io,
-berurutan dari awal sampai selesai. Jangan improvisasi. Kalau satu langkah
-tidak berperilaku seperti yang ditulis docs, berhenti, salin error persis
-apa adanya beserta URL halaman docs-nya, dan laporkan. Jangan cari jalan
-pintas.
+Status: the TEE went live on 28 Nov 2026 at 20:34 WIB in Freebuff,
+commit d4080ef. Tenant DID `did:t3n:7174dbaac9ef06efd2b2b18f01e6dca7ad7e9e51`,
+organisation DID `did:t3n:1340f68c5e668eec0e2da455c06391cca981b22c`, agent DID
+`did:t3n:d33fa181cc764b4232aa5d0d7b549db42338062e`, contract id 1215
+(`z:7174...:rugradar-policy`, v0.1.0). The live TEE check of CAKE on BSC
+matched the local score: acceptable true, WASPADA, trust 75/100, grade B,
+risk 25. The steps below are kept as the record of how that was done. Do
+not re-run the one-time steps (organisation, agent, funding, contract
+registration). If a step below says it is still pending, check `.env`
+first, it may already be marked done.
+
+This runbook is for Freebuff. Every step below follows the official
+Terminal 3 onboarding prompt and the docs at https://docs.terminal3.io,
+in order from start to finish. Do not improvise. If one step does not
+behave the way the docs describe it, stop, copy the error exactly as it
+appears together with the URL of the docs page, and report it. Do not
+look for a shortcut.
 
 Repo: https://github.com/sendycrypto67-lgtm/rugradar-t3, branch main.
-Proyek ini sudah jadi di repo, jangan bangun dari nol. Scorer Node sudah
-dites 9/9, kontrak TEE Rust sudah dites 9/9 dan sudah ke-build menjadi
+This project is already built in the repo, do not build it from scratch.
+The Node scorer is tested 9/9, the Rust TEE contract is tested 9/9 and
+was built into
 `tee-contract/target/wasm32-wasip2/release/rugradar_policy.wasm` 176K,
 sha256 `3a4bad6f932a4ca2ad222df6041c90bc472872d532652e08aed4836569b73962`.
-Dashboard, quickstart, dan client T3 juga sudah ada.
+Note: a rebuild on another machine gives a different sha256
+(`d8aa7c79e80a30be84b9f0eba3b521d0b7b2e06329a57432c944d76502c3847b`,
+180,058 bytes) even though the size and the 9/9 tests match, because a
+Rust WASM build is not byte reproducible across machines. The dashboard,
+quickstart, and T3 client already exist too.
 
-Yang masih tertahan dan hanya bisa jalan di Freebuff dengan key Sendy:
-registrasi kontrak di T3N, pembuatan policy map, store dan check live di
-dalam TEE, serta pembuatan organisasi, agent, dan pendanaan.
+What was still pending, and could only run in Freebuff with Sendy's key:
+contract registration on T3N, policy map creation, live store and check
+inside the TEE, plus organisation, agent, and funding. Those steps are
+now done, see the status note at the top.
 
-## Ground rules, dari prompt resmi Terminal 3
+## Ground rules, from the official Terminal 3 prompt
 
-- API key tidak pernah masuk chat. Baca hanya dari variabel environment
-  `T3N_API_KEY` atau dari `.env` di Freebuff (sudah di-gitignore).
-  Jangan pernah mencetaknya, memintanya, menulisnya ke kode, git,
-  atau memori. Perlakukan `AGENT_API_KEY` yang dibuat nanti dengan
-  cara yang sama persis.
-- Testnet saja. Jangan sentuh production.
-- Simpan state di `.env` supaya sesi baru bisa lanjut dari tempat
-  sesi lama berhenti. Setelah tiap langkah berhasil, tambah markernya
-  dan lewati langkah yang sudah ditandai selesai. Pakai nama persis ini,
-  masing-masing dengan nilai `1`: `DONE_QUICKSTART`, `DONE_DEV_ENV`,
+- An API key never goes into chat. Read it only from the environment
+  variable `T3N_API_KEY` or from `.env` in Freebuff (already in
+  `.gitignore`). Never print it, never ask for it, never write it into
+  code, git, or memory. Treat the `AGENT_API_KEY` created later in
+  exactly the same way.
+- Testnet only. Do not touch production.
+- Keep state in `.env` so a new session can continue where the old
+  session stopped. After each step succeeds, add its marker and skip
+  steps that are already marked done. Use exactly these names, each
+  with value `1`: `DONE_QUICKSTART`, `DONE_DEV_ENV`,
   `DONE_CREATE_ORG`, `DONE_CREATE_AGENT`, `DONE_FUND_AGENT`,
   `DONE_BUILD`, `DONE_REGISTER`, `DONE_STORE`, `DONE_GRANT`,
   `DONE_CHECK`, `DONE_TRY_STORE`, `DONE_LOG`, `DONE_TEST`.
-- Membuat organisasi, membuat agent, mendanai agent, dan mendaftarkan
-  kontrak tidak boleh jalan dua kali.
-- `.gitignore` harus mencantumkan `.env` dan `agent-output.tmp`.
-  Keduanya sudah ada di repo ini, cek lagi sebelum commit apa pun.
-- Key masuk `.env` di Freebuff saja. Jangan commit `.env`. Jangan
-  kirim key ke chat Muse. Jangan commit key ke file apa pun, termasuk
-  file contoh, log, dan screenshot.
+- Creating an organisation, creating an agent, funding an agent, and
+  registering a contract must never run twice.
+- `.gitignore` must list `.env` and `agent-output.tmp`.
+  Both are already in this repo, check again before any commit.
+- The key goes into `.env` in Freebuff only. Do not commit `.env`. Do
+  not send the key to the Muse chat. Do not commit the key into any
+  file, including sample files, logs, and screenshots.
 
-## 0. Prasyarat, cek dulu sebelum apa pun
+## 0. Prerequisites, check first before anything else
 
-Jalankan dan catat hasilnya. Semua harus lolos sebelum lanjut.
+Run these and record the results. All of them must pass before moving on.
 
 ```bash
-node --version    # harus 22 atau lebih baru, di mesin referensi 24.22.1
+node --version    # must be 22 or newer, on the reference machine 24.22.1
 git --version
-rustc --version   # di mesin referensi 1.100.1
-cargo --version   # di mesin referensi 1.100.1
-rustup target list --installed  # harus ada wasm32-wasip2
+rustc --version   # on the reference machine 1.100.1
+cargo --version   # on the reference machine 1.100.1
+rustup target list --installed  # must include wasm32-wasip2
 ```
 
-Catatan: di beberapa mesin, Rust terpasang di `~/.cargo/bin` tapi belum
-ada di `PATH`. Kalau `cargo: command not found`, jalankan dulu
-`export PATH="$HOME/.cargo/bin:$PATH"`, jangan install ulang Rust.
+Note: on some machines Rust is installed in `~/.cargo/bin` but is not
+in `PATH` yet. If you see `cargo: command not found`, run
+`export PATH="$HOME/.cargo/bin:$PATH"` first, do not reinstall Rust.
 
-Cek host ini bisa dijangkau. Kalau satu tidak bisa, berhenti dan beri
-tahu host mana yang harus diizinkan di pengaturan jaringan:
+Check that these hosts are reachable. If one is not, stop and say
+which host must be allowed in the network settings:
 
 - `cn-api.sg.testnet.t3n.terminal3.io`
 - `docs.terminal3.io`
 - `github.com`
 - `registry.npmjs.org`
 
-Hasil cek di mesin referensi, 28 Nov 2026: keempat host menjawab.
-`cn-api.sg.testnet.t3n.terminal3.io` menjawab 404 di path root, itu
-normal untuk node API, yang penting hostnya menjawab, bukan 404-nya.
+Check results on the reference machine, 28 Nov 2026: all four hosts
+answered. `cn-api.sg.testnet.t3n.terminal3.io` answered 404 at the root
+path, which is normal for a node API, what matters is that the host
+answers, not the 404 itself.
 
-Lalu siapkan repo dan environment:
+Then set up the repo and environment:
 
 ```bash
 git clone https://github.com/sendycrypto67-lgtm/rugradar-t3.git
@@ -78,86 +96,88 @@ npm install
 cp .env.example .env
 ```
 
-Isi `.env` dengan key Sendy di Freebuff saja. Lalu cek hanya statusnya,
-jangan pernah mencetak nilainya: laporkan hanya `set` atau `not set`
-untuk `T3N_API_KEY`. Kalau `not set`, berhenti dan minta Sendy
-memasukkannya di pengaturan environment Freebuff, lalu mulai sesi baru.
+Fill in `.env` with Sendy's key in Freebuff only. Then check only its
+status, never print its value: report only `set` or `not set` for
+`T3N_API_KEY`. If it is `not set`, stop and ask Sendy to add it in the
+Freebuff environment settings, then start a new session.
 
-## 1. Quickstart, konek dan autentikasi
+## 1. Quickstart, connect and authenticate
 
-Halaman: https://docs.terminal3.io/developers/adk/get-started/quickstart,
+Page: https://docs.terminal3.io/developers/adk/get-started/quickstart,
 tab "I'll write the code myself".
 
 ```bash
 npx tsx --env-file=.env src/t3/quickstart.ts
 ```
 
-File `src/t3/quickstart.ts` di repo ini sudah mengikuti halaman itu.
-Yang harus keluar: `Connected as: did:t3n:...`. Catat DID itu, itu
-adalah tenant DID. Tambah `DONE_QUICKSTART=1` ke `.env`.
+The file `src/t3/quickstart.ts` in this repo already follows that page.
+What must come out: `Connected as: did:t3n:...`. Record that DID, it
+is the tenant DID. Add `DONE_QUICKSTART=1` to `.env`.
 
 ## 2. Set up dev env
 
-Halaman: https://docs.terminal3.io/developers/adk/get-started/prerequisites/set-up-dev-env
+Page: https://docs.terminal3.io/developers/adk/get-started/prerequisites/set-up-dev-env
 
-Ikuti halaman itu apa adanya. SDK `@terminal3/t3n-sdk` sudah terpasang
-di repo ini (5.44.1, tanpa pin versi). Tambah `DONE_DEV_ENV=1` ke
-`.env` setelah langkah ini selesai.
+Follow that page as written. The SDK `@terminal3/t3n-sdk` is already
+installed in this repo (5.44.1, no version pin). Add `DONE_DEV_ENV=1`
+to `.env` after this step is done.
 
-## 3. Buat organisasi RugRadar, sekali saja
+## 3. Create the RugRadar organisation, once only
 
-Halaman: https://docs.terminal3.io/developers/adk/get-started/create-organisation
+Page: https://docs.terminal3.io/developers/adk/get-started/create-organisation
 
-Sebelum membuat apa pun, cek `.env`. Kalau `ORG_DID` sudah ada, pakai
-itu. Kalau belum, list organisasi dengan
-`(await t3n.myOrgs()).map(d => d.value)` dan pakai satu organisasi
-yang kamu admin. Buat baru hanya kalau tidak ada sama sekali, karena
-membuat organisasi tidak idempotent dan punya beberapa organisasi
-merusak activity log.
+Before creating anything, check `.env`. If `ORG_DID` is already there,
+use it. If not, list organisations with
+`(await t3n.myOrgs()).map(d => d.value)` and use one organisation
+that you admin. Create a new one only if there is none at all, because
+creating an organisation is not idempotent and having several
+organisations breaks the activity log.
 
 ```bash
 npx tsx --env-file=.env src/t3/quickstart.ts --org
 ```
 
-Perintah ini membuat organisasi bernama `RugRadar T3` dan mencetak
-DID-nya. Simpan sebagai `ORG_DID` di `.env`. Tambah
-`DONE_CREATE_ORG=1` ke `.env`.
+This command creates an organisation named `RugRadar T3` and prints
+its DID. Save it as `ORG_DID` in `.env`. Add
+`DONE_CREATE_ORG=1` to `.env`.
 
-## 4. Buat agent, sekali saja
+## 4. Create an agent, once only
 
-Masih di halaman yang sama dengan langkah 3.
+Still on the same page as step 3.
 
 ```bash
 npx tsx --env-file=.env src/t3/quickstart.ts --agent
 ```
 
-Perintah ini membuat agent bernama `RugRadar Checker` lewat
-organisasi di langkah 3. Output run ini mencetak API key agent satu
-kali. Kirim output run itu ke file `agent-output.tmp` yang sudah
-di-gitignore, salin `ORG_DID`, `AGENT_DID`, dan `AGENT_API_KEY` ke
-`.env`, lalu hapus file itu. Jangan pernah menampilkan `AGENT_API_KEY`
-di chat, log, atau laporan. Tambah `DONE_CREATE_AGENT=1` ke `.env`.
+This command creates an agent named `RugRadar Checker` through the
+organisation from step 3. The output of this run prints the agent API
+key once. Send that run output to the file `agent-output.tmp`, which is
+already in `.gitignore`, copy `ORG_DID`, `AGENT_DID`, and
+`AGENT_API_KEY` into `.env`, then delete that file. Never show
+`AGENT_API_KEY` in chat, in a log, or in a report. Add
+`DONE_CREATE_AGENT=1` to `.env`.
 
-## 5. Danai agent dengan 5 kredit, sekali saja
+## 5. Fund the agent with 5 credits, once only
 
-Masih di halaman yang sama dengan langkah 3.
+Still on the same page as step 3.
 
 ```bash
 npx tsx --env-file=.env src/t3/quickstart.ts --fund-agent
 ```
 
-Ini mendanai agent dengan 5 kredit dari saldo sendiri. Tambah
-`DONE_FUND_AGENT=1` ke `.env`. Cek saldo dengan
-`formatTokens((await t3n.getBalance()).available)` dan catat sisanya.
-Seluruh panduan ini memakai sekitar 3.000 test credits.
+This funds the agent with 5 credits from your own balance. Add
+`DONE_FUND_AGENT=1` to `.env`. Check the balance with
+`formatTokens((await t3n.getBalance()).available)` and record what is
+left. This whole guide uses about 3,000 test credits.
 
-## 6. Build kontrak TEE, verifikasi ulang
+## 6. Build the TEE contract, verify again
 
-Halaman: https://docs.terminal3.io/developers/adk/get-started/walkthrough/write-contract
-dan https://docs.terminal3.io/developers/adk/get-started/walkthrough/build-contract
+Pages: https://docs.terminal3.io/developers/adk/get-started/walkthrough/write-contract
+and https://docs.terminal3.io/developers/adk/get-started/walkthrough/build-contract
 
-Kontrak sudah ditulis di `tee-contract/`, berbasis starter resmi
-`Terminal-3/agent-vault-starter`. Jangan tulis ulang. Verifikasi ulang:
+The contract is already written in `tee-contract/`, based on the
+official starter `Terminal-3/agent-vault-starter`. Do not rewrite it.
+Verify it again:
 
 ```bash
 cd tee-contract
@@ -165,87 +185,97 @@ cargo test
 cargo build --target wasm32-wasip2 --release
 ```
 
-Yang harus keluar: `cargo test` 9/9 lolos, build berhasil, dan file
-`target/wasm32-wasip2/release/rugradar_policy.wasm` 176K dengan sha256
-yang sama seperti di atas. Tambah `DONE_BUILD=1` ke `.env` di root
-repo, lalu kembali ke root repo dengan `cd ..`.
+What must come out: `cargo test` 9/9 passing, the build succeeding,
+and the file `target/wasm32-wasip2/release/rugradar_policy.wasm` 176K
+with the same sha256 as above. Add `DONE_BUILD=1` to `.env` in the repo
+root, then go back to the repo root with `cd ..`.
 
-Catatan tentang halaman write-contract: halaman itu menyuruh clone
-`agent-vault-starter` di samping proyek. Di repo ini, bagian `wit`
-yang dibutuhkan sudah di-vendor di `tee-contract/wit/deps/`, jadi
-tidak perlu clone ulang. Kalau halaman itu berubah, ikuti halaman
-itu dan laporkan perbedaannya, jangan diam-diam mengganti kontrak.
+Note about the write-contract page: that page tells you to clone
+`agent-vault-starter` next to the project. In this repo, the `wit`
+parts that are needed are already vendored in
+`tee-contract/wit/deps/`, so there is no need to clone it again. If
+that page changes, follow the page and report the difference, do not
+silently swap the contract.
 
-## 7. Daftarkan kontrak, sekali saja
+## 7. Register the contract, once only
 
-Halaman: https://docs.terminal3.io/developers/adk/get-started/walkthrough/register-contract
+Page: https://docs.terminal3.io/developers/adk/get-started/walkthrough/register-contract
 
-Daftarkan kontrak dengan `registerContract` di `src/t3/client.js`,
-tail `rugradar-policy`, versi `0.1.0`, dari file WASM langkah 6.
-Salin contract id yang dicetak run registrasi ke `.env` sebagai
-`CONTRACT_ID`, karena id itu tidak bisa dicari lagi nanti. Tambah
-`DONE_REGISTER=1` ke `.env`.
+Register the contract with `registerContract` in `src/t3/client.js`,
+tail `rugradar-policy`, version `0.1.0`, from the WASM file in step 6.
+Copy the contract id printed by the registration run into `.env` as
+`CONTRACT_ID`, because that id cannot be looked up again later. Add
+`DONE_REGISTER=1` to `.env`.
 
-Peringatan penting: `runTeeCheck` di `src/t3/client.js` saat ini
-mendaftarkan kontrak setiap kali dipanggil. Itu harus diperbaiki
-dulu di Freebuff: kalau `CONTRACT_ID` sudah ada di `.env`, pakai
-id itu dan jangan daftar lagi. Daftarkan kontrak hanya sekali,
-lalu commit perbaikan itu ke repo.
+Important warning: `runTeeCheck` in `src/t3/client.js` used to
+register the contract every time it was called. That had to be fixed
+first in Freebuff: if `CONTRACT_ID` is already in `.env`, use that id
+and do not register again. Register the contract only once, then
+commit that fix to the repo. The fix is now in commit d4080ef.
 
-## 8. Buat policy map dan simpan policy contoh
+## 8. Create a policy map and store a sample policy
 
-Halaman: https://docs.terminal3.io/developers/adk/get-started/walkthrough/invoke-contract
+Page: https://docs.terminal3.io/developers/adk/get-started/walkthrough/invoke-contract
 
-Buat map `rugradar-policy` dengan `ensurePolicyMap` di
-`src/t3/client.js`. Map itu private, hanya kontrak yang terdaftar
-yang boleh membaca dan menulis. Lalu simpan policy contoh dari
-`tee-contract/examples/policy.json` lewat fungsi `store` di kontrak:
+Create the map `rugradar-policy` with `ensurePolicyMap` in
+`src/t3/client.js`. That map is private, only the registered contract
+may read and write it. Then store the sample policy from
+`tee-contract/examples/policy.json` through the contract `store`
+function:
 
 ```json
 {"max_buy_tax_bps":1000,"max_sell_tax_bps":1000,"max_top_holder_bps":1000,"min_liquidity_usd":1000,"require_not_honeypot":true}
 ```
 
-Artinya: pajak beli dan jual maksimal 10 persen, top holder maksimal
-10 persen, tolak honeypot, likuiditas minimal US$1.000. Policy
-disimpan tersegel dan tidak pernah dikembalikan ke pemanggil.
-Tambah `DONE_STORE=1` ke `.env`.
+It means: maximum buy and sell tax 10 percent, maximum top holder
+10 percent, reject honeypots, minimum liquidity US$1,000. The policy
+is stored sealed and is never returned to the caller. Add
+`DONE_STORE=1` to `.env`.
 
-Halaman invoke-contract juga menyebut run `--store`, `--grant`,
-`--check`, `--try-store`, dan `--log`, masing-masing di run sendiri.
-Di repo ini, fungsi yang ada adalah `store`, `check`, dan `forget`
-di `src/t3/client.js`. Petakan tiap flag docs ke fungsi yang ada di
-repo ini. Kalau satu flag tidak ada padanannya di repo ini, berhenti
-dan laporkan ketidakcocokan persis itu beserta URL halamannya, jangan
-mengarang flag baru. Tambah marker `DONE_GRANT`, `DONE_TRY_STORE`,
-dan `DONE_LOG` hanya untuk langkah yang benar-benar sudah jalan.
+The invoke-contract page also mentions running `--store`, `--grant`,
+`--check`, `--try-store`, and `--log`, each in its own run. In this
+repo, the functions that exist are `store`, `check`, and `forget` in
+`src/t3/client.js`. Map each docs flag to the function that exists in
+this repo. If one flag has no matching function in this repo, stop and
+report that exact mismatch together with the URL of the page, do not
+invent a new flag. Add the markers `DONE_GRANT`, `DONE_TRY_STORE`,
+and `DONE_LOG` only for steps that really ran.
 
-## 9. Satu TEE check live, CAKE di BSC
+Deviation found live on 28 Nov 2026: `--try-store` was not rejected.
+Invoking `store` as the agent returned `{"stored":true}`, while the
+docs expected a 403. The impact was checked: the tenant sealed policy
+did not change, a re-check as the tenant still gave WASPADA 75/B/25,
+because the contract stores the policy per caller key. So this is a
+function-level grant that the node does not enforce, not a policy leak.
 
-Masih di halaman invoke-contract, dan halaman test:
+## 9. One live TEE check, CAKE on BSC
+
+Still on the invoke-contract page, and the test page:
 https://docs.terminal3.io/developers/adk/get-started/walkthrough/test
 
 ```bash
 node src/t3/run-check.mjs bsc 0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82
 ```
 
-Perintah ini mengambil data live GoPlus dan DexScreener untuk CAKE,
-menghitung skor lokal, lalu menjalankan satu TEE check. Hasil lokal
-yang sudah terverifikasi tanpa key, 28 Nov 2026: WASPADA, trust
-75/100, grade B, risk 25, alasan mintable, harga US$1.54, likuiditas
-sekitar US$745.000, DEX Pancakeswap. Hasil TEE harus sama dengan
-skor lokal itu, karena aturan skornya sama persis. Yang boleh keluar
-dari TEE hanya `acceptable`, score band, verdict, dan enam boolean.
-Policy tidak boleh muncul di output. Tambah `DONE_CHECK=1` ke `.env`.
+This command takes live GoPlus and DexScreener data for CAKE,
+computes the local score, then runs one TEE check. The local result
+already verified without a key, 28 Nov 2026: WASPADA, trust 75/100,
+grade B, risk 25, reason mintable, price US$1.54, liquidity about
+US$745,000, DEX Pancakeswap. The TEE result must match that local
+score, because the scoring rules are exactly the same. Only
+`acceptable`, the score band, the verdict, and six booleans may come
+out of the TEE. The policy must never appear in the output. Add
+`DONE_CHECK=1` to `.env`.
 
-## 10. Test dan aktifkan TEE di dashboard
+## 10. Test and activate TEE in the dashboard
 
 ```bash
 npm test
 ```
 
-Harus 9/9 lolos. Tambah `DONE_TEST=1` ke `.env`.
+It must pass 9/9. Add `DONE_TEST=1` to `.env`.
 
-Lalu aktifkan TEE check di dashboard dan verifikasi:
+Then activate the TEE check in the dashboard and verify:
 
 ```bash
 RUGRADAR_TEE_ACTIVE=1 node src/server.js
@@ -253,10 +283,13 @@ curl -s http://localhost:3000/api/health
 curl -s http://localhost:3000/api/trust/bsc/0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82
 ```
 
-`GET /api/health` harus menjawab `tee_active: true`. Kalau masih
-`false`, TEE belum live, jangan klaim sudah live.
+`GET /api/health` must answer `tee_active: true`. If it still says
+`false`, the TEE is not live yet, do not claim it is live.
 
-## 11. Push ke GitHub
+Note: Node 24 does not load `.env` automatically, so steps 9 and 10
+need `node --env-file=.env ...` for the key and contract id to be read.
+
+## 11. Push to GitHub
 
 ```bash
 git status
@@ -265,44 +298,44 @@ git commit -m "RugRadar T3: Freebuff runbook, TEE contract registered, live chec
 git push origin main
 ```
 
-Sebelum commit, cek `git status` dengan teliti. Yang tidak boleh
-masuk commit: `.env`, `agent-output.tmp`, `node_modules/`,
-`data/*.jsonl`, `tee-contract/target/`, dan file apa pun yang berisi
-key. Kalau ada satu saja yang muncul di `git status`, berhenti dan
-perbaiki `.gitignore` dulu.
+Before committing, check `git status` carefully. These must never go
+into a commit: `.env`, `agent-output.tmp`, `node_modules/`,
+`data/*.jsonl`, `tee-contract/target/`, and any file that contains a
+key. If even one of them shows up in `git status`, stop and fix
+`.gitignore` first.
 
-## Environment yang dibutuhkan
+## Environment needed
 
-| Nama | Dari mana | Disimpan di |
+| Name | From where | Stored in |
 |---|---|---|
-| `T3N_API_KEY` | Claim page Terminal 3, tampil sekali | `.env` di Freebuff saja |
-| `T3N_PRIVATE_KEY` | Key yang sama dengan `T3N_API_KEY` | `.env` di Freebuff saja |
-| `ORG_DID` | Output langkah 3, `did:t3n:...` | `.env` |
-| `AGENT_DID` | Output langkah 4, `did:t3n:...` | `.env` |
-| `AGENT_API_KEY` | Output langkah 4, tampil sekali | `.env`, jangan pernah ditampilkan |
-| `CONTRACT_ID` | Output langkah 7, tidak bisa dicari lagi | `.env` |
-| `DONE_*` | Marker tiap langkah di atas | `.env` |
+| `T3N_API_KEY` | Terminal 3 claim page, shown once | `.env` in Freebuff only |
+| `T3N_PRIVATE_KEY` | The same key as `T3N_API_KEY` | `.env` in Freebuff only |
+| `ORG_DID` | Output of step 3, `did:t3n:...` | `.env` |
+| `AGENT_DID` | Output of step 4, `did:t3n:...` | `.env` |
+| `AGENT_API_KEY` | Output of step 4, shown once | `.env`, never shown |
+| `CONTRACT_ID` | Output of step 7, cannot be looked up again | `.env` |
+| `DONE_*` | Marker for each step above | `.env` |
 
-## Yang harus dilaporkan kembali ke Muse
+## What to report back to Muse
 
-Laporkan hanya ini, tidak lebih:
+Report only this, nothing more:
 
-- Tenant DID, `did:t3n:...` dari langkah 1
-- Organisation DID, dari langkah 3
-- Agent DID, dari langkah 4, tanpa API key-nya
-- Nama kontrak, `rugradar-policy`, versi `0.1.0`
-- Contract ID, dari langkah 7
-- Hasil check TEE langkah 9: `acceptable`, score band, verdict,
-  dan apakah sama dengan skor lokal WASPADA 75 grade B
-- Saldo tersisa, dari `formatTokens((await t3n.getBalance()).available)`
-- Link commit GitHub setelah push langkah 11
+- Tenant DID, `did:t3n:...` from step 1
+- Organisation DID, from step 3
+- Agent DID, from step 4, without its API key
+- Contract name, `rugradar-policy`, version `0.1.0`
+- Contract ID, from step 7
+- TEE check result from step 9: `acceptable`, score band, verdict,
+  and whether it matches the local score WASPADA 75 grade B
+- Remaining balance, from `formatTokens((await t3n.getBalance()).available)`
+- GitHub commit link after the step 11 push
 
-DID dan contract ID aman dibagikan. Key tidak pernah dibagikan.
+DIDs and the contract ID are safe to share. A key is never shared.
 
-## Kalau satu langkah gagal
+## If one step fails
 
-Berhenti di langkah itu. Salin error persis apa adanya, sebut URL
-halaman docs yang sedang diikuti, dan sebut langkah runbook yang
-sedang jalan. Jangan coba jalan pintas, jangan ulangi langkah
-pembuatan organisasi, agent, pendanaan, atau registrasi kontrak
-yang sudah ditandai selesai di `.env`.
+Stop at that step. Copy the error exactly as it appears, name the URL
+of the docs page being followed, and name the runbook step that is
+running. Do not try a shortcut, do not repeat a step that creates an
+organisation, an agent, funding, or a contract registration that is
+already marked done in `.env`.

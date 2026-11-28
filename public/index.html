@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RugRadar T3, Cek Keamanan Token</title>
+<title>RugRadar T3, Token Security Check</title>
 <style>
 body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
 input, select, button { font-size: 1rem; padding: 0.5rem; margin: 0.25rem 0; }
@@ -16,8 +16,9 @@ pre { white-space: pre-wrap; word-break: break-word; background: #f5f5f5; paddin
 </head>
 <body>
 <h1>RugRadar T3</h1>
-<p>Cek keamanan token gratis, tanpa signup dan tanpa wallet. Data keamanan dari GoPlus, data pasar dari DexScreener. Skor dihitung dengan aturan yang sama seperti bot Telegram RugRadar.</p>
-<p class="muted" id="tee-note">Memuat status TEE.</p>
+<p>Free token security checks, with no signup and no wallet. Security data from GoPlus, market data from DexScreener. The score is computed with the same rules as the RugRadar Telegram bot.</p>
+<p class="muted">Verdict labels are product codes: AMAN means SAFE, WASPADA means WATCH OUT, BAHAYA means DANGER.</p>
+<p class="muted" id="tee-note">Loading TEE status.</p>
 <form id="form">
 <label>Chain
 <select id="chain">
@@ -29,57 +30,59 @@ pre { white-space: pre-wrap; word-break: break-word; background: #f5f5f5; paddin
 <option value="optimism">Optimism</option>
 <option value="solana">Solana</option>
 </select></label><br>
-<label>Alamat kontrak<br>
-<input id="address" placeholder="0x... atau alamat Solana" required></label><br>
-<button type="submit">Cek token</button>
+<label>Contract address<br>
+<input id="address" placeholder="0x... or a Solana address" required></label><br>
+<button type="submit">Check token</button>
 </form>
 <div id="result"></div>
 <h2>Leaderboard</h2>
-<p class="muted">Token yang paling sering dicek. Angka cek dan user unik adalah bukti traction untuk kompetisi.</p>
-<div id="board">Memuat.</div>
+<p class="muted">The most checked tokens. Check counts and unique users are traction proof for the competition.</p>
+<div id="board">Loading.</div>
 <script>
+var VERDICT_EN = { AMAN: "SAFE", WASPADA: "WATCH OUT", BAHAYA: "DANGER" };
+function verdictLabel(v) { return v + " (" + (VERDICT_EN[v] || v) + ")"; }
 async function loadHealth() {
   try {
     const r = await fetch("/api/health");
     const h = await r.json();
     document.getElementById("tee-note").textContent =
-      "Status: " + h.tee_note + " Cek tercatat: " + h.checks + ", user unik: " + h.unique_users + ".";
-  } catch (e) { document.getElementById("tee-note").textContent = "Status TEE tidak bisa dimuat."; }
+      "Status: " + h.tee_note + " Checks recorded: " + h.checks + ", unique users: " + h.unique_users + ".";
+  } catch (e) { document.getElementById("tee-note").textContent = "TEE status could not be loaded."; }
 }
 async function loadBoard() {
   try {
     const r = await fetch("/api/leaderboard");
     const b = await r.json();
     if (!b.top_tokens || b.top_tokens.length === 0) {
-      document.getElementById("board").textContent = "Belum ada cek tercatat.";
+      document.getElementById("board").textContent = "No checks recorded yet.";
       return;
     }
     document.getElementById("board").innerHTML = "<ol>" + b.top_tokens.map(function (t) {
-      return "<li>" + t.token + " (" + t.chain + ") " + t.checks + " cek, terakhir " + t.last_verdict + " " + t.last_trust + "/100</li>";
-    }).join("") + "</ol><p class=\"muted\">Total cek: " + b.total_checks + ", user unik: " + b.unique_users + ".</p>";
-  } catch (e) { document.getElementById("board").textContent = "Leaderboard tidak bisa dimuat."; }
+      return "<li>" + t.token + " (" + t.chain + ") " + t.checks + " checks, latest " + verdictLabel(t.last_verdict) + " " + t.last_trust + "/100</li>";
+    }).join("") + "</ol><p class=\"muted\">Total checks: " + b.total_checks + ", unique users: " + b.unique_users + ".</p>";
+  } catch (e) { document.getElementById("board").textContent = "Leaderboard could not be loaded."; }
 }
 document.getElementById("form").addEventListener("submit", async function (ev) {
   ev.preventDefault();
   const chain = document.getElementById("chain").value;
   const address = document.getElementById("address").value.trim();
   const box = document.getElementById("result");
-  box.innerHTML = "<p>Memeriksa.</p>";
+  box.innerHTML = "<p>Checking.</p>";
   try {
     const r = await fetch("/api/trust/" + encodeURIComponent(chain) + "/" + encodeURIComponent(address));
     const d = await r.json();
-    if (!r.ok) { box.innerHTML = "<div class=\"card\"><b>Gagal:</b> " + (d.error || r.status) + "</div>"; return; }
+    if (!r.ok) { box.innerHTML = "<div class=\"card\"><b>Failed:</b> " + (d.error || r.status) + "</div>"; return; }
     const cls = d.score.verdict === "AMAN" ? "aman" : d.score.verdict === "WASPADA" ? "waspada" : "bahaya";
     box.innerHTML = "<div class=\"card " + cls + "\"><h2>" + (d.score.tokenName || "-") + " (" + (d.score.tokenSymbol || "-") + ")</h2>" +
-      "<p><b>Verdict: " + d.score.verdict + "</b> Trust " + d.score.trust + "/100, grade " + d.score.grade + ", risiko " + d.score.risk + "/100</p>" +
-      "<p>" + (d.score.reasons.length ? d.score.reasons.join("<br>") : "Tidak ada temuan berisiko.") + "</p>" +
-      "<p class=\"muted\">Chain: " + d.chain_name + ", harga: " + (d.market && d.market.price_usd !== null ? "$" + d.market.price_usd : "-") +
-      ", likuiditas: " + (d.market && d.market.liquidity_usd !== null ? "$" + d.market.liquidity_usd : "-") +
+      "<p><b>Verdict: " + verdictLabel(d.score.verdict) + "</b> Trust " + d.score.trust + "/100, grade " + d.score.grade + ", risk " + d.score.risk + "/100</p>" +
+      "<p>" + (d.score.reasons.length ? d.score.reasons.join("<br>") : "No risky findings.") + "</p>" +
+      "<p class=\"muted\">Chain: " + d.chain_name + ", price: " + (d.market && d.market.price_usd !== null ? "$" + d.market.price_usd : "-") +
+      ", liquidity: " + (d.market && d.market.liquidity_usd !== null ? "$" + d.market.liquidity_usd : "-") +
       ", DEX: " + (d.market && d.market.dex_id ? d.market.dex_id : "-") + "</p>" +
       "<p class=\"muted\">TEE check: " + d.tee.status + ". " + (d.tee.note || "") + "</p>" +
-      "<details><summary>Data mentah JSON</summary><pre>" + JSON.stringify(d, null, 2).replace(/</g, "&lt;") + "</pre></details></div>";
+      "<details><summary>Raw JSON data</summary><pre>" + JSON.stringify(d, null, 2).replace(/</g, "&lt;") + "</pre></details></div>";
     loadBoard();
-  } catch (e) { box.innerHTML = "<div class=\"card\"><b>Gagal:</b> " + e.message + "</div>"; }
+  } catch (e) { box.innerHTML = "<div class=\"card\"><b>Failed:</b> " + e.message + "</div>"; }
 });
 loadHealth();
 loadBoard();

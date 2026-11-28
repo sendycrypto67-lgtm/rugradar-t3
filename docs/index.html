@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="id">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>RugRadar T3, Cek Keamanan Token</title>
+<title>RugRadar T3, Token Security Check</title>
 <style>
 body { font-family: system-ui, sans-serif; max-width: 720px; margin: 2rem auto; padding: 0 1rem; line-height: 1.5; }
 input, select, button { font-size: 1rem; padding: 0.5rem; margin: 0.25rem 0; }
@@ -20,8 +20,9 @@ td:first-child { color: #555; white-space: nowrap; }
 </head>
 <body>
 <h1>RugRadar T3</h1>
-<p>Cek keamanan token gratis, tanpa signup dan tanpa wallet. Data keamanan dari GoPlus, data pasar dari DexScreener. Skor dihitung di browser kamu dengan aturan yang sama seperti bot Telegram RugRadar dan kontrak TEE RugRadar.</p>
-<p class="muted">TEE check belum aktif. Skor dihitung lokal di browser dengan aturan yang sama seperti kontrak TEE. Leaderboard tidak tersedia di versi statis ini, karena tidak ada server yang mencatat cek lintas pengunjung. Cek ini hanya baseline, bukan jaminan token aman dan bukan saran finansial. Selalu riset sendiri sebelum membeli.</p>
+<p>Free token security checks, with no signup and no wallet. Security data from GoPlus, market data from DexScreener. The score is computed in your browser with the same rules as the RugRadar Telegram bot and the RugRadar TEE contract.</p>
+<p class="muted">Verdict labels are product codes: AMAN means SAFE, WASPADA means WATCH OUT, BAHAYA means DANGER.</p>
+<p class="muted">TEE check is not active in this static version. The score is computed locally in your browser with the same rules as the TEE contract. No leaderboard is available in this static version, because no server records checks across visitors. This check is only a baseline, not a guarantee that a token is safe and not financial advice. Always do your own research before buying.</p>
 <form id="form">
 <label>Chain
 <select id="chain">
@@ -33,15 +34,15 @@ td:first-child { color: #555; white-space: nowrap; }
 <option value="optimism">Optimism</option>
 <option value="solana">Solana</option>
 </select></label><br>
-<label>Alamat kontrak<br>
-<input id="address" placeholder="0x... atau alamat Solana" required></label><br>
-<button type="submit">Cek token</button>
-<button type="button" id="share">Salin link cek ini</button>
+<label>Contract address<br>
+<input id="address" placeholder="0x... or a Solana address" required></label><br>
+<button type="submit">Check token</button>
+<button type="button" id="share">Copy a link to this check</button>
 </form>
-<p class="muted">Contoh: <a href="?chain=bsc&amp;address=0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82">CAKE di BSC</a></p>
+<p class="muted">Example: <a href="?chain=bsc&amp;address=0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82">CAKE on BSC</a></p>
 <div id="result"></div>
 <script>
-// Chain mapping, sama seperti src/goplus.js.
+// Chain mapping, same as src/goplus.js.
 // GoPlus chain id: eth 1, bsc 56, polygon 137, arbitrum 42161,
 // optimism 10, base 8453, solana solana.
 // DexScreener chain: ethereum, bsc, polygon, arbitrum, optimism,
@@ -50,9 +51,15 @@ var CHAIN_IDS = { eth: "1", bsc: "56", polygon: "137", arbitrum: "42161", optimi
 var CHAIN_NAMES = { "1": "Ethereum", "56": "BSC", "137": "Polygon", "42161": "Arbitrum", "10": "Optimism", "8453": "Base", solana: "Solana" };
 var DEX_CHAINS = { "1": "ethereum", "56": "bsc", "137": "polygon", "42161": "arbitrum", "10": "optimism", "8453": "base", solana: "solana" };
 
-// Scorer, port persis dari src/scorer.js (yang juga port persis dari
-// token-check-bot/goplus.py). Jangan ubah bobot di sini saja, ubah
-// juga di src/scorer.js dan tee-contract/src/logic.rs.
+// Verdict codes are product labels, kept as AMAN, WASPADA, BAHAYA for
+// compatibility with the live TEE contract. English meanings:
+// AMAN is SAFE, WASPADA is WATCH OUT, BAHAYA is DANGER.
+var VERDICT_EN = { AMAN: "SAFE", WASPADA: "WATCH OUT", BAHAYA: "DANGER" };
+function verdictLabel(v) { return v + " (" + (VERDICT_EN[v] || v) + ")"; }
+
+// Scorer, ported exactly from src/scorer.js (which is itself a port
+// of token-check-bot/goplus.py). Do not change the weights here alone,
+// change them in src/scorer.js and tee-contract/src/logic.rs too.
 function flag(info, key) { return String(info && info[key]) === "1"; }
 function num(info, key) { var v = Number(info ? info[key] : 0); return isFinite(v) ? v : 0; }
 function topHolderPercent(info) {
@@ -65,13 +72,13 @@ function topHolderPercent(info) {
   return top;
 }
 var REASON_TEXT = {
-  honeypot: "Token ini honeypot, pembeli tidak bisa menjual.",
-  cannot_sell_all: "Token tidak bisa dijual semua.",
-  high_buy_tax: function (v) { return "Pajak beli tinggi: " + v + " persen."; },
-  high_sell_tax: function (v) { return "Pajak jual tinggi: " + v + " persen."; },
-  mintable: "Pemilik bisa mencetak token lagi.",
-  hidden_owner: "Pemilik kontrak disembunyikan.",
-  proxy: "Kontrak memakai proxy, logikanya bisa diganti."
+  honeypot: "This token is a honeypot, buyers cannot sell.",
+  cannot_sell_all: "This token cannot be fully sold.",
+  high_buy_tax: function (v) { return "Buy tax is high: " + v + " percent."; },
+  high_sell_tax: function (v) { return "Sell tax is high: " + v + " percent."; },
+  mintable: "The owner can mint more tokens.",
+  hidden_owner: "The contract owner is hidden.",
+  proxy: "The contract uses a proxy, its logic can be changed."
 };
 function verdictParts(info) {
   var parts = [];
@@ -158,7 +165,7 @@ async function fetchTokenSecurity(address, chainId) {
   var result = (data && data.result) || {};
   var info = result[address] || result[address.toLowerCase()] || {};
   if (!info || (info.token_name === undefined && info.is_honeypot === undefined)) {
-    throw new Error("Token tidak dikenal GoPlus atau datanya belum tersedia.");
+    throw new Error("Token unknown to GoPlus or its data is not available yet.");
   }
   return info;
 }
@@ -169,7 +176,7 @@ async function fetchTokenMarket(address, chainId) {
   var res = await fetch("https://api.dexscreener.com/tokens/v1/" + dexChain + "/" + encodeURIComponent(address));
   if (!res.ok) throw new Error("DexScreener HTTP " + res.status);
   var pairs = await res.json();
-  if (!Array.isArray(pairs)) throw new Error("DexScreener memberi respons yang tidak terduga.");
+  if (!Array.isArray(pairs)) throw new Error("DexScreener returned an unexpected response.");
   var best = null, bestLiq = -1;
   for (var i = 0; i < pairs.length; i++) {
     var pair = pairs[i];
@@ -201,12 +208,12 @@ var box = document.getElementById("result");
 
 async function check(chain, address) {
   var chainId = CHAIN_IDS[chain];
-  if (!chainId) { box.innerHTML = "<div class=\"card\"><b>Gagal:</b> Chain tidak dikenal.</div>"; return; }
+  if (!chainId) { box.innerHTML = "<div class=\"card\"><b>Failed:</b> Unknown chain.</div>"; return; }
   if (!validAddress(address, chainId)) {
-    box.innerHTML = "<div class=\"card\"><b>Gagal:</b> Format alamat kontrak tidak valid untuk chain ini.</div>";
+    box.innerHTML = "<div class=\"card\"><b>Failed:</b> Contract address format is not valid for this chain.</div>";
     return;
   }
-  box.innerHTML = "<p>Memeriksa.</p>";
+  box.innerHTML = "<p>Checking.</p>";
   try {
     var info = await fetchTokenSecurity(address, chainId);
     var market = null, marketError = null;
@@ -214,27 +221,27 @@ async function check(chain, address) {
     catch (e) { market = { has_pairs: false, image_url: null, liquidity_usd: null, price_usd: null, market_cap: null, fdv: null, volume_h24: null, dex_id: null, price_change_h24: null }; marketError = e.message; }
     var score = scoreToken(info);
     var cls = score.verdict === "AMAN" ? "aman" : score.verdict === "WASPADA" ? "waspada" : "bahaya";
-    var logo = market && market.image_url ? "<img class=\"logo\" src=\"" + esc(market.image_url) + "\" alt=\"Logo token\">" : "";
+    var logo = market && market.image_url ? "<img class=\"logo\" src=\"" + esc(market.image_url) + "\" alt=\"Token logo\">" : "";
     var cap = market && market.market_cap !== null ? market.market_cap : (market ? market.fdv : null);
     var capLabel = market && market.market_cap !== null ? "Market cap" : "FDV";
     var html = "<div class=\"card " + cls + "\">" + logo +
       "<h2>" + esc(score.tokenName || "-") + " (" + esc(score.tokenSymbol || "-") + ")</h2>" +
-      "<p><b>Verdict: " + esc(score.verdict) + "</b> Trust " + score.trust + "/100, grade " + esc(score.grade) + ", risiko " + score.risk + "/100</p>" +
-      "<p>" + (score.reasons.length ? score.reasons.map(esc).join("<br>") : "Tidak ada temuan berisiko.") + "</p>" +
+      "<p><b>Verdict: " + esc(verdictLabel(score.verdict)) + "</b> Trust " + score.trust + "/100, grade " + esc(score.grade) + ", risk " + score.risk + "/100</p>" +
+      "<p>" + (score.reasons.length ? score.reasons.map(esc).join("<br>") : "No risky findings.") + "</p>" +
       "<table>" +
       "<tr><td>Chain</td><td>" + esc(CHAIN_NAMES[chainId] || chainId) + "</td></tr>" +
-      "<tr><td>Harga</td><td>" + fmtUsd(market ? market.price_usd : null) + "</td></tr>" +
-      "<tr><td>Likuiditas</td><td>" + fmtUsd(market ? market.liquidity_usd : null) + "</td></tr>" +
+      "<tr><td>Price</td><td>" + fmtUsd(market ? market.price_usd : null) + "</td></tr>" +
+      "<tr><td>Liquidity</td><td>" + fmtUsd(market ? market.liquidity_usd : null) + "</td></tr>" +
       "<tr><td>" + capLabel + "</td><td>" + fmtUsd(cap) + "</td></tr>" +
-      "<tr><td>Volume 24 jam</td><td>" + fmtUsd(market ? market.volume_h24 : null) + "</td></tr>" +
+      "<tr><td>Volume 24h</td><td>" + fmtUsd(market ? market.volume_h24 : null) + "</td></tr>" +
       "<tr><td>DEX</td><td>" + esc(market && market.dex_id ? market.dex_id : "-") + "</td></tr>" +
-      "<tr><td>Perubahan harga 24 jam</td><td>" + fmtPct(market ? market.price_change_h24 : null) + "</td></tr>" +
-      "<tr><td>Pajak beli / jual</td><td>" + score.buyTax + "% / " + score.sellTax + "%</td></tr>" +
-      "<tr><td>Holder</td><td>" + (score.holderCount ? score.holderCount.toLocaleString("en-US") : "-") + "</td></tr>" +
+      "<tr><td>Price change 24h</td><td>" + fmtPct(market ? market.price_change_h24 : null) + "</td></tr>" +
+      "<tr><td>Buy / sell tax</td><td>" + score.buyTax + "% / " + score.sellTax + "%</td></tr>" +
+      "<tr><td>Holders</td><td>" + (score.holderCount ? score.holderCount.toLocaleString("en-US") : "-") + "</td></tr>" +
       "</table>" +
-      (marketError ? "<p class=\"muted\">Data pasar tidak lengkap: " + esc(marketError) + "</p>" : "") +
-      "<p class=\"muted\">TEE check: belum aktif, skor dihitung lokal di browser. Cek ini hanya baseline, bukan saran finansial.</p>" +
-      "<p class=\"muted\">Dicek: " + esc(new Date().toISOString()) + "</p>" +
+      (marketError ? "<p class=\"muted\">Market data incomplete: " + esc(marketError) + "</p>" : "") +
+      "<p class=\"muted\">TEE check: not active, the score is computed locally in your browser. This check is only a baseline, not financial advice.</p>" +
+      "<p class=\"muted\">Checked: " + esc(new Date().toISOString()) + "</p>" +
       "</div>";
     box.innerHTML = html;
     var url = new URL(window.location.href);
@@ -242,7 +249,7 @@ async function check(chain, address) {
     url.searchParams.set("address", address);
     window.history.replaceState(null, "", url.toString());
   } catch (e) {
-    box.innerHTML = "<div class=\"card\"><b>Gagal:</b> " + esc(e.message || String(e)) + "</div>";
+    box.innerHTML = "<div class=\"card\"><b>Failed:</b> " + esc(e.message || String(e)) + "</div>";
   }
 }
 
@@ -253,19 +260,19 @@ form.addEventListener("submit", function (ev) {
 document.getElementById("share").addEventListener("click", function () {
   var chain = chainEl.value;
   var address = addressEl.value.trim();
-  if (!address) { alert("Isi alamat kontrak dulu."); return; }
+  if (!address) { alert("Enter a contract address first."); return; }
   var url = new URL(window.location.href);
   url.searchParams.set("chain", chain);
   url.searchParams.set("address", address);
   var link = url.toString();
   if (navigator.clipboard && navigator.clipboard.writeText) {
-    navigator.clipboard.writeText(link).then(function () { alert("Link tersalin."); }, function () { prompt("Salin link ini:", link); });
+    navigator.clipboard.writeText(link).then(function () { alert("Link copied."); }, function () { prompt("Copy this link:", link); });
   } else {
-    prompt("Salin link ini:", link);
+    prompt("Copy this link:", link);
   }
 });
 
-// Deep link: ?chain=bsc&address=0x... otomatis terisi dan langsung cek.
+// Deep link: ?chain=bsc&address=0x... fills the form and runs a check.
 (function () {
   var params = new URLSearchParams(window.location.search);
   var chain = params.get("chain");

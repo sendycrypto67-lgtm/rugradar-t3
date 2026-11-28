@@ -41,8 +41,8 @@ const STARTED_AT = Date.now();
 
 export const TEE_ACTIVE = process.env.RUGRADAR_TEE_ACTIVE === "1";
 export const TEE_NOTE = TEE_ACTIVE
-  ? "TEE check aktif, policy privat dicek di dalam enclave Terminal 3."
-  : "TEE check belum aktif, skor dihitung lokal dengan aturan yang sama seperti kontrak TEE. Butuh kunci T3 yang diklaim Sendy sendiri, lihat README.md.";
+  ? "TEE check active, the private policy is checked inside the Terminal 3 enclave."
+  : "TEE check not active yet, the score is computed locally with the same rules as the TEE contract. A claimed T3 key is needed, see README.md.";
 
 // In-memory traction log, loaded from data/checks.jsonl on start.
 const checks = [];
@@ -158,7 +158,7 @@ async function teeCheck(signals) {
     return { status: "active", ...result };
   } catch (err) {
     teeLastError = err.message;
-    return { status: "error", note: `TEE check gagal, skor lokal dipakai: ${err.message}` };
+    return { status: "error", note: `TEE check failed, local score used: ${err.message}` };
   }
 }
 
@@ -199,16 +199,16 @@ const server = createServer(async (req, res) => {
       const chainId = resolveChain(decodeURIComponent(trustMatch[1]));
       const address = decodeURIComponent(trustMatch[2]).trim();
       if (!chainId) {
-        json(res, 400, { error: "Chain tidak dikenal. Pakai bsc, eth, base, arbitrum, polygon, optimism, atau solana." });
+        json(res, 400, { error: "Unknown chain. Use bsc, eth, base, arbitrum, polygon, optimism, or solana." });
         return;
       }
       if (!validAddress(address, chainId)) {
-        json(res, 400, { error: "Format alamat kontrak tidak valid untuk chain ini." });
+        json(res, 400, { error: "Contract address format is not valid for this chain." });
         return;
       }
       const info = await fetchTokenSecurity(address, chainId).catch((err) => {
         if (String(err.message).includes("unknown")) {
-          const e = new Error("Token tidak dikenal GoPlus atau datanya belum tersedia.");
+          const e = new Error("Token unknown to GoPlus or its data is not available yet.");
           e.status = 404;
           throw e;
         }
