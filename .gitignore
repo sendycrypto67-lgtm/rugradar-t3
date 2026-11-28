@@ -1,5 +1,6 @@
 node_modules/
 .env
+agent-output.tmp
 data/*.jsonl
 tee-contract/target/
 .DS_Store
