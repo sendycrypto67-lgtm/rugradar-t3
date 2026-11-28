@@ -19,9 +19,20 @@ unique DIDs, plus a submitted user dashboard, analytics, or
 other proof. That gives us three countable things, in order
 of weight:
 
-1. TEE checks across unique DIDs, once the TEE is live.
-   This does not exist yet. It is the single most important
-   blocker, and it is outside this file.
+1. TEE checks across unique DIDs. The TEE went live on
+   28 Nov 2026 at 20:34 WIB, commit d4080ef. Contract ID
+   1215, tenant DID
+   `did:t3n:7174dbaac9ef06efd2b2b18f01e6dca7ad7e9e51`,
+   organisation DID
+   `did:t3n:1340f68c5e668eec0e2da455c06391cca981b22c`,
+   agent DID
+   `did:t3n:d33fa181cc764b4232aa5d0d7b549db42338062e`.
+   The agent was funded with 5 credits, the tenant balance
+   left is 17,843.723476 credits, and the first live TEE
+   check of CAKE on BSC succeeded with acceptable true.
+   TEE checks across unique DIDs are countable from today.
+   No user TEE checks beyond that verification check exist
+   yet.
 2. Dashboard checks, counted in `data/checks.jsonl` and
    shown at `GET /api/leaderboard`: total checks, unique
    users, top tokens. Unique users are a hash of IP plus
@@ -78,10 +89,19 @@ Recommendation: use GitHub Pages as the traction front
 door for the score card, and keep the Node server as the
 source of truth for the leaderboard and the TEE once a
 server is available again. Do not build a new hosting
-setup in this task. The static version has not been built
-yet, and the Pages URL
-`https://sendycrypto67-lgtm.github.io/rugradar-t3/` is
-not live yet, so do not share it until it is.
+setup in this task. The static version has been built
+since this finding was written: `docs/index.html` is
+live on GitHub Pages at
+`https://sendycrypto67-lgtm.github.io/rugradar-t3/`,
+verified with curl 200 on 28 Nov 2026, 14,169 bytes,
+identical to the local file, and the CAKE deep link
+returns 200 as well. Deep link support exists in the
+static page: `?chain=bsc&address=0x...` opens the score
+card for that token directly. One honest gap remains:
+a fetch inside a real browser has not been tested yet.
+The same endpoints were verified through Node, and the
+Pages content was verified, but do not claim a real
+browser check passed until one has been done.
 
 One gap to fix before sharing dashboard links widely:
 `public/index.html` has no deep link support. A shared
@@ -89,6 +109,11 @@ link today goes to the homepage and the visitor still
 has to paste the address. Add `?chain=bsc&address=0x...`
 support later, so one click opens the score card for
 that token. Do not claim deep links work until they do.
+That gap is now fixed in the static page
+`docs/index.html`, which supports `?chain=&address=`.
+The Node dashboard in `public/index.html` still has no
+deep link support, so share the Pages link, not the
+Node dashboard link, until that is fixed too.
 
 ## X posts: 3 drafts, no mass spam
 
@@ -100,17 +125,20 @@ No daily spam missions, no mass posting. If a post gets
 no engagement, do not repost the same token.
 
 Draft 1, CAKE, ready to post, numbers checked live on
-28 Nov 2026 at 19:48 WIB:
+28 Nov 2026 at 20:36 WIB. The TEE check of the same token
+agrees: acceptable true, WASPADA, trust 75/100, grade B,
+checked in the enclave at 20:34 WIB. The dashboard link
+is the live Pages URL now:
 
 ```text
 Checked CAKE on BSC before buying.
 
 Verdict: WATCH OUT, trust 75/100, grade B.
 Reason: mintable, the owner can mint more tokens.
-Price $1.54, liquidity $746k, 24h volume $652k, Pancakeswap.
+Price $1.54, liquidity $747k, 24h volume $674k, Pancakeswap.
 
 Free check, no signup, no wallet:
-https://github.com/sendycrypto67-lgtm/rugradar-t3
+https://sendycrypto67-lgtm.github.io/rugradar-t3/?chain=bsc&address=0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82
 ```
 
 Draft 2, template for a token that is trending that day.
@@ -149,7 +177,9 @@ Rules for all three drafts:
 - If GoPlus does not know a token, say the data is not
   available, do not post a score for it.
 - Keep the repo link until the public dashboard URL is
-  live, then switch the link to the dashboard.
+  live, then switch the link to the dashboard. The
+  dashboard URL is live now, so new posts use the Pages
+  link with the deep link for the token.
 
 ## Telegram bot: second channel, blocked for now
 
@@ -179,8 +209,9 @@ When SSH works again:
 ## Timeline to 24 Dec 2026
 
 - 28 Nov to 30 Nov: TEE live in Freebuff, contract
-  registered, `tee_active: true` verified, demo video
-  recorded. Submit the draft in SUBMISSION.md to DoraHacks
+  registered, `tee_active: true` verified. Done 28 Nov
+  2026 at 20:34 WIB, commit d4080ef. Demo video still to
+  record. Submit the draft in SUBMISSION.md to DoraHacks
   as soon as the video link exists, do not wait for
   traction to be large first.
 - 1 Dec to 7 Dec: public dashboard reachable, either on
@@ -203,12 +234,17 @@ update them once before the deadline:
 - `GET /api/leaderboard` output, saved as JSON, with
   the date in the filename.
 - `GET /api/health` output showing `tee_active: true`,
-  once the TEE is live. Do not include a health output
-  showing `false` as proof that it is live.
+  live since 28 Nov 2026 at 20:34 WIB. Do not include a
+  health output showing `false` as proof that it is live.
 - A screenshot of the CAKE score card on the public
   dashboard.
 - The TEE contract ID, tenant DID, org DID, and agent
   DID. All four are safe to share. No keys, ever.
+  Contract ID 1215, tenant
+  `did:t3n:7174dbaac9ef06efd2b2b18f01e6dca7ad7e9e51`,
+  org `did:t3n:1340f68c5e668eec0e2da455c06391cca981b22c`,
+  agent `did:t3n:d33fa181cc764b4232aa5d0d7b549db42338062e`,
+  commit d4080ef.
 - Links to the X posts that were actually posted, with
   their real engagement. Do not include drafts as proof.
 - GitHub repo link, commit history, and the demo video

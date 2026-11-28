@@ -1,10 +1,11 @@
 # Submission draft: RugRadar T3 for the Terminal 3 Build+Scale Agent Micro Grant
 
 Status of this file: draft, ready to paste into the DoraHacks
-submission form once the two open items in the checklist below are
-done. Do not submit this draft as it is. The TEE part is not live
-yet, and the demo video is not recorded yet. This file says so
-plainly, so nobody has to guess.
+submission form once the one open item in the checklist below is
+done. Do not submit this draft as it is. The TEE check is LIVE
+since 28 Nov 2026 at 20:34 WIB, verified in Freebuff and on
+GitHub in commit d4080ef, and the demo video is not recorded
+yet. This file says so plainly, so nobody has to guess.
 
 Competition: Terminal 3 Build+Scale Agent Micro Grant, on DoraHacks.
 Submission window 10 Nov to 24 Dec 2026. Deadline 24 Dec 2026,
@@ -147,47 +148,85 @@ once they exist:
    users, top tokens. Unique users are counted from a hash
    of IP plus user agent, truncated SHA-256. Raw IPs are
    never stored. The check log is `data/checks.jsonl`.
-2. T3 credits consumed across unique DIDs, once the TEE
-   check is live. This is the traction measure the judges
-   weight most, and it does not exist yet. See the checklist
-   below.
+2. T3 credits consumed across unique DIDs, the traction
+   measure the judges weight most. The TEE check went live
+   on 28 Nov 2026 at 20:34 WIB. The agent was funded with
+   5 credits, the tenant balance left is 17,843.723476
+   credits, and the first live TEE check of CAKE on BSC
+   succeeded. No user TEE checks beyond that verification
+   check exist yet, so do not claim a larger credit number
+   than the 5 credits of agent funding.
 3. One verified live check, already done on 28 Nov 2026:
    CAKE on BSC, `0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82`.
    Result: WASPADA, trust 75/100, grade B, risk 25, reason
-   mintable. Price US$1.54, liquidity about US$746,000,
-   volume in 24 hours about US$652,000, DEX Pancakeswap,
+   mintable. Price US$1.54, liquidity about US$747,000,
+   volume in 24 hours about US$674,000, DEX Pancakeswap,
    market cap about US$570 million, price change in 24
-   hours about minus 3 percent. Checked live again on
-   28 Nov 2026 at 19:48 WIB, same verdict and score.
+   hours about minus 2.83 percent. Checked live again on
+   28 Nov 2026 at 20:36 WIB, same verdict and score. The
+   TEE check of the same token, run in the enclave on
+   28 Nov 2026 at 20:34 WIB, returned exactly the same
+   result: acceptable true, WASPADA, trust 75/100, grade B,
+   risk 25, and all six booleans true. The policy values
+   did not appear in the TEE output.
 4. GitHub repo activity, stars and forks, and X posts with
    real score cards. See TRACTION.md. Do not attach
    engagement that did not happen.
 
-## Honest status, 28 Nov 2026
+## Honest status, 28 Nov 2026, updated 20:34 WIB: TEE LIVE
 
-Verified on the reference machine, before this draft was
-written:
+Verified on the reference machine and in Freebuff:
 
 - `node --test test/scorer.test.js`: 9/9 pass.
 - `cargo test` in `tee-contract/`: 9/9 pass.
 - `cargo build --target wasm32-wasip2 --release`: success,
-  `rugradar_policy.wasm` 176K, sha256
-  `3a4bad6f932a4ca2ad222df6041c90bc472872d532652e08aed4836569b73962`.
+  `rugradar_policy.wasm` 176K, 180,058 bytes, sha256
+  `d8aa7c79e80a30be84b9f0eba3b521d0b7b2e06329a57432c944d76502c3847b`.
+  The sha differs from the runbook value
+  `3a4bad6f932a4ca2ad222df6041c90bc472872d532652e08aed4836569b73962`
+  because a Rust WASM build is not byte reproducible across
+  machines. Size and 9/9 tests match, so the difference is
+  reported as it is, not claimed away.
+- TEE live, 28 Nov 2026 at 20:34 WIB, run in Freebuff and
+  pushed to GitHub in commit d4080ef, verified by read back
+  from the GitHub API. The commit changes 3 files:
+  `src/server.js`, `src/t3/client.js`, `src/t3/quickstart.ts`.
+  `.env` and `agent-output.tmp` are not in the repo.
+  - Tenant DID: `did:t3n:7174dbaac9ef06efd2b2b18f01e6dca7ad7e9e51`
+  - Organisation DID: `did:t3n:1340f68c5e668eec0e2da455c06391cca981b22c`
+  - Agent DID: `did:t3n:d33fa181cc764b4232aa5d0d7b549db42338062e`
+  - Contract ID: `1215`
+    (`z:7174dbaac9ef06efd2b2b18f01e6dca7ad7e9e51:rugradar-policy`,
+    v0.1.0)
+  - Agent funded with 5 credits, tenant balance left
+    17,843.723476 credits.
 - Local server on port 3000: `GET /api/health` answers
-  `ok: true`, `tee_active: false`, with an honest note that
-  the TEE check is not active yet.
-- Live CAKE check, as above, from GoPlus and DexScreener.
+  `ok: true`, `tee_active: true`, `tee_last_error: null`.
+- Live TEE check of CAKE on BSC
+  (`0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82`), same result
+  as the local score: acceptable true, WASPADA, trust
+  75/100, grade B, risk 25, all six booleans true. Policy
+  values did not appear in the output.
+- Live CAKE check from GoPlus and DexScreener, as above.
 - `npx tsx src/t3/quickstart.ts` without a key fails with a
   clear message asking for `T3N_API_KEY`, it does not crash.
 
-Not verified yet, because it needs a T3 key:
+Honest deviation, found by Freebuff during the live run:
+the `--try-store` probe was not rejected. Invoking `store`
+as the agent returned `{"stored":true}`, while the runbook
+and the docs expect a 403. Freebuff checked the impact:
+the sealed tenant policy did not change, and a re-check as
+the tenant still returned WASPADA 75/B/25, because the
+contract stores the policy per caller key. So this is a
+function level grant that the node does not enforce, not a
+policy leak. It is reported here as found, and it is worth
+reporting to the Terminal 3 team as well.
 
-- Contract registration on T3N, policy map creation, `store`
-  and `check` live inside the TEE, and organisation, agent,
-  and funding. The code for all of it is written against
-  `@terminal3/t3n-sdk` 5.44.1, but it has not run. Do not
-  claim the TEE is live until that run succeeds and
-  `GET /api/health` answers `tee_active: true`.
+Not verified yet, because it needs recording, not a key:
+
+- The demo video. The TEE scenes in VIDEO-SCRIPT.md are
+  recordable now, but no video has been recorded yet. Do
+  not claim a video exists until it is recorded and linked.
 
 ## Submission checklist
 
@@ -197,8 +236,9 @@ Not verified yet, because it needs a T3 key:
 - [x] TEE contract written and built, policy sealed by design
 - [x] Public repo on GitHub:
   https://github.com/sendycrypto67-lgtm/rugradar-t3
-- [ ] T3 key used in Freebuff, contract registered, TEE
-  check live, `tee_active: true` verified
+- [x] T3 key used in Freebuff, contract registered, TEE
+  check live, `tee_active: true` verified, 28 Nov 2026
+  20:34 WIB, commit d4080ef
 - [ ] Demo video, 2 minutes, see VIDEO-SCRIPT.md
 - [ ] Submit to DoraHacks, repo plus video demo
 - [ ] Traction push until 24 Dec 2026, see TRACTION.md
@@ -211,6 +251,9 @@ Not verified yet, because it needs a T3 key:
 - `VIDEO-SCRIPT.md` demo video script, 2 minutes, 6 slides
 - `TRACTION.md` traction and visibility plan, hosting finding
 - `public/index.html` dashboard
+- `docs/index.html` static GitHub Pages dashboard, live at
+  https://sendycrypto67-lgtm.github.io/rugradar-t3/, with
+  `?chain=&address=` deep links
 - `src/scorer.js` scoring, ported from the RugRadar bot
 - `src/goplus.js` live GoPlus and DexScreener fetch, no key
 - `src/server.js` dashboard and API, traction log

@@ -6,13 +6,14 @@ the Terminal 3 team read English. On screen text is also in
 English. The demo token is CAKE on BSC throughout, because its
 check is already verified live.
 
-Honesty rule for this video: do not fake the TEE. Until the TEE
-check is live and `GET /api/health` answers `tee_active: true`,
-say on screen and in narration that the score is calculated
-locally with the same rules as the TEE contract, and that the
-TEE check is the next step. Once the TEE is live, re-record
-slides 4 and 5 with the real TEE output, and remove the
-"local scorer" label from those slides.
+Honesty rule for this video: do not fake the TEE. The TEE
+check is LIVE since 28 Nov 2026 at 20:34 WIB, verified in
+Freebuff and on GitHub in commit d4080ef, with `GET
+/api/health` answering `tee_active: true`. Slides 4 and 5
+below are recordable now, with the real TEE output. Read
+the real `acceptable` result in the narration, and use the
+live numbers on screen at recording time. The video itself
+has not been recorded yet.
 
 Recording setup: screen record the local dashboard at
 http://localhost:3000 and a terminal, 1920x1080 if possible.
@@ -52,15 +53,18 @@ and the market lines highlighted one by one.
 Narration: "Here is CAKE on BSC. Verdict: Watch out. Trust
 75 out of 100, grade B, risk 25. The reason is mintable, the
 owner can mint more tokens. Price 1 dollar 54, liquidity
-about 746 thousand dollars, volume in 24 hours about 652
+about 747 thousand dollars, volume in 24 hours about 674
 thousand dollars, on Pancakeswap. One card, one clear
 answer."
 
 Note: re-check the numbers on the day of recording. The
-numbers above are from 28 Nov 2026 at 19:48 WIB. If the
+numbers above are from 28 Nov 2026 at 20:36 WIB. If the
 price or liquidity has moved, use the live numbers on
 screen and change the narration to match them. Do not read
-old numbers over new screenshots.
+old numbers over new screenshots. The verdict and score
+have been the same in every live check so far, but do not
+assume that. If the live verdict changes, read the live
+verdict.
 
 ## Slide 4, 1:00 to 1:20, The private policy in the TEE
 
@@ -77,11 +81,18 @@ Terminal 3 TEE contract. The agent that asks, is this token
 OK to buy under my policy, only ever gets back yes or no,
 a score band, and a verdict. It never sees your policy."
 
-On screen label, until the TEE is live: "Policy sealed by
-design. Live TEE check in progress." After the TEE is live,
-replace that label with the real check output from
-`node src/t3/run-check.mjs bsc 0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82`
-and read the real `acceptable` result in the narration.
+On screen label: the real check output from
+`node src/t3/run-check.mjs bsc 0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82`,
+showing `acceptable: true`, verdict WASPADA, trust 75,
+grade B. Read the real `acceptable` result in the
+narration. The contract ID, 1215, is safe to show on
+screen. The API key is never shown.
+
+Narration for the TEE result: "And the enclave agrees.
+The live TEE check for CAKE returns acceptable true,
+watch out, trust 75 out of 100, grade B, the same score
+as the public card. The policy stays sealed, the agent
+only gets the answer."
 
 ## Slide 5, 1:20 to 1:40, Dashboard and leaderboard
 
@@ -93,8 +104,10 @@ Narration: "Every check is counted, so traction is real
 data, not a claim. The leaderboard shows total checks,
 unique users, and the most checked tokens. That is the
 evidence we submit to the judges, along with the T3
-credits used across unique DIDs once the TEE check is
-live."
+credits used across unique DIDs. The TEE check is live
+now, so TEE checks across unique DIDs are countable
+from today. The agent was funded with 5 credits, and
+the tenant balance left is 17,843.723476 credits."
 
 Note: if the leaderboard is still at zero on recording day,
 say so plainly: "The public board starts at zero today,
@@ -128,17 +141,19 @@ Recordable now, from the local dashboard and terminal:
   output in the terminal
 - [ ] Slide 6 closing card with the repo link
 - [ ] Narration, one take per slide, simple English
-
-Not recordable until the TEE is live, do not fake these:
-
-- [ ] `GET /api/health` answering `tee_active: true`
+- [ ] `GET /api/health` answering `tee_active: true`,
+  live since 28 Nov 2026 at 20:34 WIB
 - [ ] `node src/t3/run-check.mjs bsc 0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82`
   printing a real TEE `acceptable` result that matches the
   local WASPADA 75 grade B score
 - [ ] Dashboard score card showing "TEE check: active"
   instead of "not_active"
-- [ ] Contract ID on screen, once it is registered. The
-  contract ID is safe to show. The API key is never shown.
+- [ ] Contract ID on screen, 1215, registered 28 Nov 2026.
+  The contract ID is safe to show. The API key is never shown.
+
+Nothing on this list is recorded yet. The items above are
+recordable now, they are not done. Do not claim the video
+exists until it is recorded.
 
 ## After recording
 
