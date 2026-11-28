@@ -115,6 +115,26 @@ walkthrough lama. Satu koreksi penting: `TenantMapsNamespace` di 5.44.1
 tidak punya `list()`, jadi keberadaan map dicek dengan
 `maps.getStatus(tail)`, di mana `"absent"` berarti nama map masih bebas.
 
+## Jalur Freebuff, key tetap di Freebuff
+
+Kunci T3 diklaim Sendy sendiri dan disimpan Sendy. Muse tidak bisa
+sambung langsung ke API Terminal 3, karena tiap request harus
+ditandatangani, bukan sekadar key di header, jadi jalur yang dipilih
+adalah Freebuff.
+
+Freebuff yang menjalankan prompt onboarding T3 di repo ini, dengan
+key di `.env` Freebuff saja. Langkah lengkapnya ada di
+`RUNBOOK-FREEBUFF.md`, testnet saja, berurutan dari quickstart,
+buat organisasi RugRadar, buat agent, danai 5 kredit, daftarkan
+kontrak TEE yang sudah ada, simpan policy contoh, cek CAKE di BSC,
+lalu push ke GitHub.
+
+Aturan yang sama berlaku di Freebuff: key tidak pernah masuk chat,
+tidak pernah dicetak, tidak pernah di-commit ke file apa pun.
+Yang dilaporkan kembali ke Muse hanya DID, contract ID, dan hasil
+cek, ketiganya aman dibagikan. Jangan pernah kirim key sementara
+ke Muse, jalur itu tidak dipakai.
+
 ## Status verifikasi, 28 Nov 2026
 
 Semua ini dijalankan dan dicek di mesin ini, sebelum laporan ini ditulis:
@@ -150,8 +170,9 @@ dijalankan. Jangan klaim TEE live sebelum langkah itu berhasil.
 - [x] Dashboard publik gratis, tanpa signup dan tanpa wallet
 - [x] Score card live dari GoPlus dan DexScreener
 - [ ] Kunci T3 diklaim dan kontrak terdaftar, TEE check live
-- [ ] Repo publik di GitHub (proyek ini sekarang hanya lokal di
-      `~/workspace/rugradar-t3/`)
+- [x] Repo publik di GitHub:
+  https://github.com/sendycrypto67-lgtm/rugradar-t3, branch main,
+  25 file ter-upload 28 Nov 2026
 - [ ] Video demo (belum dibuat)
 - [ ] Submit ke DoraHacks, repo plus video demo
 - [ ] Traction push sampai 24 Des 2026 (lihat rencana di bawah)
@@ -189,8 +210,9 @@ dibagikan:
    Telegram tertahan sampai SSH bisa.
 3. **Video demo belum dibuat.** Butuh rekaman dashboard, satu cek
    token live, dan penjelasan TEE, sekitar 2 menit.
-4. **Repo belum di GitHub.** Submit DoraHacks butuh link repo publik
-   plus video demo.
+4. **Repo sudah di GitHub, runbook Freebuff sudah ada.** Langkah
+   yang masih tertahan hanya eksekusi live di Freebuff dengan key
+   Sendy, lihat `RUNBOOK-FREEBUFF.md`.
 
 ## Struktur proyek
 
