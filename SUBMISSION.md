@@ -1,0 +1,221 @@
+# Submission draft: RugRadar T3 for the Terminal 3 Build+Scale Agent Micro Grant
+
+Status of this file: draft, ready to paste into the DoraHacks
+submission form once the two open items in the checklist below are
+done. Do not submit this draft as it is. The TEE part is not live
+yet, and the demo video is not recorded yet. This file says so
+plainly, so nobody has to guess.
+
+Competition: Terminal 3 Build+Scale Agent Micro Grant, on DoraHacks.
+Submission window 10 Nov to 24 Dec 2026. Deadline 24 Dec 2026,
+15:59 UTC, which is 22:59 WIB. Prize pool US$1,800 for the top 2
+builders. Judging is 80 percent traction and 20 percent visibility.
+Traction is measured by T3 credits consumed across unique DIDs,
+plus a submitted user dashboard, analytics, or other proof.
+Visibility is online hype and reach. Submission needs a GitHub,
+GitLab, or Bitbucket repo link and a demo video. Existing builds
+are allowed if they are well integrated with the Terminal 3
+Developer Platform SDK.
+
+Repo: https://github.com/sendycrypto67-lgtm/rugradar-t3
+Branch: main. License: MIT.
+Topics: terminal3, dorahacks, ai-agent, token-security, tee.
+
+## Title
+
+RugRadar T3: free public token trust scores, with a private risk
+policy enforced inside a Terminal 3 TEE contract.
+
+## Short description, for the submission form
+
+RugRadar checks any token before you buy it. Paste a contract
+address, pick a chain, and get a score card: verdict AMAN, WASPADA,
+or BAHAYA, a trust score from 0 to 100, a grade from A to D, plus
+price, liquidity, volume in 24 hours, and the DEX, all live from
+GoPlus and DexScreener. It is free, with no signup and no wallet.
+
+On top of that, a user can store a private risk policy, for
+example a maximum buy tax of 10 percent, a maximum top holder
+share of 10 percent, reject honeypots, and a minimum liquidity
+of US$1,000. That policy is sealed inside a Terminal 3 TEE
+contract. An agent that asks "is this token OK to buy under my
+policy?" only ever gets back an acceptable yes or no, a score
+band, and a verdict. It never sees the policy values.
+
+## Problem
+
+Crypto buyers check a token contract before buying, but the
+check is either a paid tool, a tool that needs a wallet and a
+signup, or a plain list of raw risk flags with no clear answer.
+Worse, a buyer who writes down a personal buying rule, for
+example "never buy if the top holder owns more than 10 percent",
+has nowhere private to keep that rule. If the rule leaks, other
+people know the buyer's threshold and can use it against them.
+An AI agent that helps a buyer should be able to apply the
+buyer's private rule without ever seeing it.
+
+## Solution
+
+RugRadar T3 is a free public web tool plus a Terminal 3 TEE
+contract, built on the existing RugRadar Telegram bot.
+
+1. The public dashboard checks a token live. Security data
+   comes from GoPlus, market data comes from DexScreener. Both
+   are free and need no API key. The same scoring rules are used
+   in the Node dashboard and in the Rust TEE contract, so the
+   two can never disagree.
+2. The TEE contract, named `rugradar-policy`, version 0.1.0,
+   stores the user's private risk policy in the tenant map
+   `z:<tid>:rugradar-policy`. The policy is keyed by the
+   caller's DID, not by an address taken from input. `store`
+   and `forget` refuse delegated calls, so an agent cannot
+   overwrite the policy it is being judged against.
+3. A check inside the enclave takes token signals as input
+   and returns only `acceptable`, a score band, a verdict,
+   and six booleans. Policy values never leave the enclave,
+   never appear in a log, and never appear in an error message.
+4. The contract imports no HTTP, so there is no path for a
+   policy to leave the enclave through this contract.
+
+## Scoring, exact rules
+
+The rules are ported exactly from the RugRadar bot
+(`token-check-bot/goplus.py`), in `src/scorer.js` and in
+`tee-contract/src/logic.rs`.
+
+- Verdict BAHAYA if the token is a honeypot or cannot be sold
+  in full.
+- Verdict WASPADA if buy tax or sell tax is above 10 percent,
+  the supply is mintable, the owner is hidden, or the contract
+  uses a proxy. Otherwise AMAN.
+- Risk score 0 to 100: honeypot or cannot sell all is 100 at
+  once. Mintable adds 25, hidden owner 20, proxy 20, tax above
+  10 percent adds 15 per side, top holder above 10 percent
+  adds 10, creator holding above 10 percent adds 10. Capped
+  at 100. Trust score is 100 minus risk. Grade A is trust 80
+  or more, B is 60 or more, C is 40 or more, otherwise D.
+
+Example policy stored in the TEE, from
+`tee-contract/examples/policy.json`:
+
+```json
+{"max_buy_tax_bps":1000,"max_sell_tax_bps":1000,"max_top_holder_bps":1000,"min_liquidity_usd":1000,"require_not_honeypot":true}
+```
+
+That reads as: buy tax and sell tax at most 10 percent, top
+holder at most 10 percent, reject honeypots, liquidity at
+least US$1,000.
+
+## How to use the dashboard
+
+No signup, no wallet, no user data stored.
+
+```text
+npm install
+npm test            # unit test scorer, 9/9
+node src/server.js  # dashboard at http://localhost:3000
+```
+
+API:
+
+- `GET /` dashboard
+- `GET /api/trust/:chain/:address` live score card
+- `GET /api/leaderboard` total checks, unique users, top tokens
+- `GET /api/health` status, including TEE state
+
+Chains: `bsc`, `eth`, `base`, `arbitrum`, `polygon`,
+`optimism`, `solana`.
+
+## How to use the Telegram bot, second channel
+
+The same scoring powers the RugRadar Telegram bot,
+@RugRadarHQbot. It checks EVM and Solana contracts, in
+English and Bahasa Indonesia, with a 10 checks per user per
+day limit. The bot is currently down, because the old Altare
+VPS was deleted on 28 Nov 2026 and SSH to the new server is
+still reset by the proxy. The code is in
+`~/workspace/token-check-bot/`, and redeploying it is the
+second traction channel once SSH works again. The bot is
+not required for the web submission to work.
+
+## Traction evidence to attach
+
+Do not attach numbers that were not measured. Attach these,
+once they exist:
+
+1. `GET /api/leaderboard` output: total checks, unique
+   users, top tokens. Unique users are counted from a hash
+   of IP plus user agent, truncated SHA-256. Raw IPs are
+   never stored. The check log is `data/checks.jsonl`.
+2. T3 credits consumed across unique DIDs, once the TEE
+   check is live. This is the traction measure the judges
+   weight most, and it does not exist yet. See the checklist
+   below.
+3. One verified live check, already done on 28 Nov 2026:
+   CAKE on BSC, `0x0e09fabb73bd3ade0a17ecc321fd13a19e81ce82`.
+   Result: WASPADA, trust 75/100, grade B, risk 25, reason
+   mintable. Price US$1.54, liquidity about US$746,000,
+   volume in 24 hours about US$652,000, DEX Pancakeswap,
+   market cap about US$570 million, price change in 24
+   hours about minus 3 percent. Checked live again on
+   28 Nov 2026 at 19:48 WIB, same verdict and score.
+4. GitHub repo activity, stars and forks, and X posts with
+   real score cards. See TRACTION.md. Do not attach
+   engagement that did not happen.
+
+## Honest status, 28 Nov 2026
+
+Verified on the reference machine, before this draft was
+written:
+
+- `node --test test/scorer.test.js`: 9/9 pass.
+- `cargo test` in `tee-contract/`: 9/9 pass.
+- `cargo build --target wasm32-wasip2 --release`: success,
+  `rugradar_policy.wasm` 176K, sha256
+  `3a4bad6f932a4ca2ad222df6041c90bc472872d532652e08aed4836569b73962`.
+- Local server on port 3000: `GET /api/health` answers
+  `ok: true`, `tee_active: false`, with an honest note that
+  the TEE check is not active yet.
+- Live CAKE check, as above, from GoPlus and DexScreener.
+- `npx tsx src/t3/quickstart.ts` without a key fails with a
+  clear message asking for `T3N_API_KEY`, it does not crash.
+
+Not verified yet, because it needs a T3 key:
+
+- Contract registration on T3N, policy map creation, `store`
+  and `check` live inside the TEE, and organisation, agent,
+  and funding. The code for all of it is written against
+  `@terminal3/t3n-sdk` 5.44.1, but it has not run. Do not
+  claim the TEE is live until that run succeeds and
+  `GET /api/health` answers `tee_active: true`.
+
+## Submission checklist
+
+- [x] Repo and core code run, tests green, WASM build succeeds
+- [x] Free public dashboard, no signup, no wallet
+- [x] Live score card from GoPlus and DexScreener
+- [x] TEE contract written and built, policy sealed by design
+- [x] Public repo on GitHub:
+  https://github.com/sendycrypto67-lgtm/rugradar-t3
+- [ ] T3 key used in Freebuff, contract registered, TEE
+  check live, `tee_active: true` verified
+- [ ] Demo video, 2 minutes, see VIDEO-SCRIPT.md
+- [ ] Submit to DoraHacks, repo plus video demo
+- [ ] Traction push until 24 Dec 2026, see TRACTION.md
+
+## Files in the repo
+
+- `README.md` project, scoring, quickstart, status
+- `RUNBOOK-FREEBUFF.md` step by step live run in Freebuff
+- `SUBMISSION.md` this draft
+- `VIDEO-SCRIPT.md` demo video script, 2 minutes, 6 slides
+- `TRACTION.md` traction and visibility plan, hosting finding
+- `public/index.html` dashboard
+- `src/scorer.js` scoring, ported from the RugRadar bot
+- `src/goplus.js` live GoPlus and DexScreener fetch, no key
+- `src/server.js` dashboard and API, traction log
+- `src/t3/quickstart.ts` docs Quickstart, plus org, agent, fund
+- `src/t3/client.js` authenticate, policy map, checkAgent
+- `src/t3/run-check.mjs` one live TEE check for a real token
+- `test/scorer.test.js` unit tests, 9 cases
+- `tee-contract/` Rust TEE contract, WIT, tests, examples
