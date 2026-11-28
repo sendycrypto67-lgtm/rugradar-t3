@@ -131,15 +131,33 @@ function json(res, status, obj) {
   res.end(body);
 }
 
+// One authenticated tenant session, reused for every TEE check. Connecting
+// per request would redo the SIWE handshake on every page view.
+let teeTenant = null;
+let teeLastError = null;
+
+async function getTeeTenant() {
+  if (!teeTenant) {
+    const { connectTenant } = await import("./t3/client.js");
+    teeTenant = (await connectTenant()).tenant;
+  }
+  return teeTenant;
+}
+
 async function teeCheck(signals) {
   if (!TEE_ACTIVE) {
     return { status: "not_active", note: TEE_NOTE };
   }
   try {
+    // checkToken needs the authenticated tenant: the contract keys the policy
+    // by the calling DID, so a tenant-less call can never work.
     const { checkToken } = await import("./t3/client.js");
-    const result = await checkToken(signals);
+    const tenant = await getTeeTenant();
+    const result = await checkToken(tenant, signals);
+    teeLastError = null;
     return { status: "active", ...result };
   } catch (err) {
+    teeLastError = err.message;
     return { status: "error", note: `TEE check gagal, skor lokal dipakai: ${err.message}` };
   }
 }
@@ -163,6 +181,7 @@ const server = createServer(async (req, res) => {
         version: "0.1.0",
         tee_active: TEE_ACTIVE,
         tee_note: TEE_NOTE,
+        tee_last_error: teeLastError,
         checks: checks.length,
         unique_users: uniqueClients.size,
         uptime_seconds: Math.floor((Date.now() - STARTED_AT) / 1000),

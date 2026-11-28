@@ -198,14 +198,28 @@ export async function checkToken(tenant, signals) {
   });
 }
 
-// One-shot flow for scripts: authenticate, register the contract if the
-// WASM file exists, create the policy map, store the default policy, then
-// run one TEE check. Returns the check result.
+// One-shot flow for scripts: authenticate, reuse the registered contract
+// (or register it exactly once if CONTRACT_ID is not set yet), create the
+// policy map, store the policy, then run one TEE check. Returns the check
+// result.
+//
+// Registering is a one-time, non-idempotent step: every registration mints
+// a NEW contract_id and strands the policy map ACLs that were scoped to the
+// old one. So CONTRACT_ID from .env always wins, and it is printed when a
+// registration happens so it can be recorded immediately.
 export async function runTeeCheck(signals, policy = DEFAULT_POLICY) {
   const { tenant } = await connectTenant();
-  const wasmBytes = readFileSync(WASM_PATH);
-  const reg = await registerContract(tenant, wasmBytes);
-  await ensurePolicyMap(tenant, reg.contract_id);
+  let contractId = process.env.CONTRACT_ID;
+  if (contractId) {
+    console.log(`Reusing registered contract ${contractId}`);
+  } else {
+    const wasmBytes = readFileSync(WASM_PATH);
+    const reg = await registerContract(tenant, wasmBytes);
+    contractId = reg.contract_id;
+    console.log(`Registered contract ${CONTRACT_TAIL} v${CONTRACT_VERSION}: ${contractId}`);
+    console.log(`Save it as CONTRACT_ID="${contractId}", it cannot be looked up again.`);
+  }
+  await ensurePolicyMap(tenant, contractId);
   await storePolicy(tenant, policy);
   return checkToken(tenant, signals);
 }

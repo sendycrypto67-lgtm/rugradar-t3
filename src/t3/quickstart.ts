@@ -9,6 +9,8 @@
 //                 Guarded by AGENT_DID. The agent apiKey is shown once.
 //   --fund-agent  fund the agent with 5 credits from your own balance.
 
+import { writeFileSync } from "node:fs";
+
 import {
   T3nClient,
   createEthAuthInput,
@@ -46,8 +48,17 @@ console.log("Connected as:", tenantDid);
 let orgDid = process.env.ORG_DID;
 if (process.argv.includes("--org")) {
   if (!orgDid) {
-    orgDid = (await t3n.createOrganisation("RugRadar T3")).value;
-    console.log(`Created organisation ${orgDid}, run: export ORG_DID="${orgDid}"`);
+    // Creating an organisation is NOT idempotent, and several organisations
+    // break the activity log, so reuse an organisation we already admin
+    // before creating anything (RUNBOOK-FREEBUFF.md step 3).
+    const existing = (await t3n.myOrgs()).map((d) => d.value);
+    if (existing.length > 0) {
+      orgDid = existing[0];
+      console.log(`Reusing existing organisation ${orgDid}, run: export ORG_DID="${orgDid}"`);
+    } else {
+      orgDid = (await t3n.createOrganisation("RugRadar T3")).value;
+      console.log(`Created organisation ${orgDid}, run: export ORG_DID="${orgDid}"`);
+    }
   } else {
     console.log(`Reusing organisation ${orgDid}`);
   }
@@ -62,10 +73,17 @@ if (process.argv.includes("--agent")) {
   if (!agentDid) {
     const agent = await t3n.createAgent(orgDid, "RugRadar Checker");
     agentDid = agent.agentDid.value;
+    // The agent apiKey is shown exactly once and cannot be retrieved again.
+    // Write it straight to the gitignored agent-output.tmp with owner-only
+    // permissions instead of stdout, so it never reaches a terminal log,
+    // a chat transcript or a CI log. The caller copies it into .env and
+    // deletes the file.
+    writeFileSync("agent-output.tmp", `AGENT_API_KEY=${agent.apiKey}\n`, {
+      mode: 0o600,
+    });
     console.log(`Created agent ${agentDid}`);
-    console.log("Agent apiKey is shown once, store it encrypted straight away.");
-    console.log(`run: export AGENT_DID="${agentDid}" AGENT_API_KEY="<the key just printed by the SDK>"`);
-    console.log("Agent apiKey value:", agent.apiKey);
+    console.log("Agent apiKey written to agent-output.tmp (shown once, never printed).");
+    console.log("Copy it into .env as AGENT_API_KEY, then delete agent-output.tmp.");
   } else {
     console.log(`Reusing agent ${agentDid}`);
   }
